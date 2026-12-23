@@ -30,18 +30,17 @@ function later(f, ms) { const q = Q; q.wait = true; q.timer = setTimeout(() => {
 function endBook() { prog.finish(Q.line, Date.now()); saveProg(); Q.book = false; }
 function answer(m) {
   if (!Q || Q.wait) return; if (!Q.book) return answerFree(m);
-  const fen = at(Q).fen(), want = Q.line.m[Q.ply], k = card(want, fen), now = Date.now(), shown = !prog.card(k) || Q.hint === Q.ply, p = Q.st.checked && rep.pos[key(fen)];
+  const fen = at(Q).fen(), want = Q.line.m[Q.ply], k = card(want, fen), now = Date.now(), p = Q.st.checked && rep.pos[key(fen)];
   if (m.san === want) {
-    if (!prog.card(k)) prog.see(k, now); else if (!Q.tries && !shown) prog.answer(k, true, now);
+    if (!Q.tries) prog.answer(k, true, now); // after a mistake or a hint it's already counted as wrong
     saveProg(); Q.tries = 0; Q.said = ''; Q.note = p ? p.n : ''; push(m.san);
     if (Q.ply >= Q.line.m.length) { endBook(); if (at(Q).isGameOver()) Q.over = true; else later(computer, 900); } else later(bookReply, 400);
     return show();
   }
   const other = !p && Q.st.moves[key(fen)]?.[m.san];
   if (other || (p && judge(p, m.san) === 'also')) { Q.said = other ? `${m.san} belongs to ${other}. This one is ${Q.line.t}.` : `${m.san} is fine too, but this line has another move.`; return show(); }
-  Q.tries++; Q.wrong.add(Q.ply); Q.said = shown || Q.tries > 1 ? 'Follow the arrow.' : `Not ${m.san}. Try again.`;
-  if (!shown && Q.tries === 1) { prog.answer(k, false, now); saveProg(); }
-  if (Q.tries > 1) Q.hint = Q.ply;
+  Q.tries++; Q.wrong.add(Q.ply); Q.said = `Not ${m.san}. The move is ${want}.`; Q.hint = Q.ply;
+  if (Q.tries === 1) { prog.answer(k, false, now); saveProg(); }
   show(); board.bad(m.to);
 }
 async function bookReply() {
@@ -86,9 +85,8 @@ function resume() { // after the analysis board, or when a card starts outside a
 }
 function playPanel() {
   if (!Q.line) return `<p>${sel(Q.st).weak ? 'No lines you get wrong right now.' : 'No lines are ticked for this study.'}</p><button data-do="lines">choose lines</button>`;
-  const mine = !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side, fen = mine && Q.book ? at(Q, Q.moves.length).fen() : '';
-  const fresh = fen && !prog.card(card(Q.line.m[Q.moves.length], fen));
-  const text = Q.said || Q.note || (Q.over ? 'End of this position.' : fresh ? 'New move. Follow the arrow.' : mine ? 'Your move.' : '');
+  const mine = !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
+  const text = Q.said || Q.note || (Q.over ? 'End of this position.' : mine ? 'Your move.' : '');
   return `<div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
   <p class="say ${Q.said ? 'err' : Q.note ? '' : 'soft'}" aria-live="polite">${esc(text)}</p>
   <div class="row mid"><button class="go" data-do="next" title="enter">next position</button><button data-do="analyze" title="a">analyze</button>${Q.can != null && mine ? '<button data-do="takeback">take back</button>' : mine ? '<button class="bare" data-do="hint" title="h">hint</button>' : ''}</div>`;
@@ -102,8 +100,8 @@ addPage('play', {
   mine: (g, live) => live && !Q.wait && !Q.over && !!Q.line && g.turn() === Q.st.side,
   arrows(g, live) {
     if (!this.mine(g, live)) return []; const fen = g.fen(), s = Q.line.m[Q.ply];
-    if (Q.book) return !prog.card(card(s, fen)) || Q.hint === Q.ply ? [arrowOf(fen, s)] : [];
-    return Q.hint === Q.ply && Q.best ? [arrowOf(fen, Q.best[1][0])] : [];
+    if (Q.hint !== Q.ply) return []; // only after a wrong move or a hint
+    return Q.book ? [arrowOf(fen, s)] : Q.best ? [arrowOf(fen, Q.best[1][0])] : [];
   },
   leave() { if (Q) { clearTimeout(Q.timer); Q.wait = false; Q.left = true; } engine.stop(); },
   enter() { if (Q?.left && Q.st.id === here().id) { Q.left = false; resume(); } },
@@ -117,7 +115,7 @@ addPage('play', {
     lines() { openLines(Q.st.id); },
     hint() {
       if (!Q?.line || Q.wait || Q.over || at(Q, Q.moves.length).turn() !== Q.st.side) return; Q.ply = Q.moves.length;
-      if (Q.book) { const k = card(Q.line.m[Q.ply], at(Q).fen()); if (prog.card(k) && !Q.tries) { prog.answer(k, false, Date.now()); saveProg(); } Q.tries = Math.max(1, Q.tries); Q.wrong.add(Q.ply); }
+      if (Q.book) { const k = card(Q.line.m[Q.ply], at(Q).fen()); if (!Q.tries) { prog.answer(k, false, Date.now()); saveProg(); } Q.tries = Math.max(1, Q.tries); Q.wrong.add(Q.ply); }
       Q.hint = Q.ply; show();
     },
     takeback() { engine.stop(); Q.moves = Q.moves.slice(0, Q.can); Q.ply = Q.moves.length; Q.wait = Q.over = false; Q.said = Q.note = ''; Q.can = null; think(); show(); },

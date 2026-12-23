@@ -41,8 +41,6 @@ export class Progress {
     } else { c.box = 0; c.miss++; c.lastMiss = now; }
     c.due = now + STEPS[c.box] * DAY - (c.box ? DAY / 4 : 0);
   }
-  // A move that was shown with an arrow: known from now on, but still to be asked.
-  see(k, now) { this.s.cards[k] ??= { box: 0, due: now, miss: 0, n: 0 }; }
   learned(l) { return !!this.s.done[l.done]; }
   finish(l, now) { this.s.done[l.done] ??= now; }
   dueLines(lines, now) { return lines.filter(l => this.learned(l) && l.cards.some(k => this.due(k, now))); }

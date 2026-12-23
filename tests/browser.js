@@ -67,7 +67,8 @@ test('flashplay: a whole line, analyze and back, then Stockfish plays on', async
   while (pos[key((await myTurn()).fen())] && (await played()).length < 19) await play();
   await myTurn(); assert.ok((await played()).length >= 20);
   await page.click('[data-do=next]'); await myTurn(); assert.notEqual(await text('.nav .soft'), 'The full setup');
-  await play('h4'); assert.match(await text('.say'), /arrow|Not h4/);
+  assert.equal(await page.locator('#arrows line').count(), 0); // no arrow until you get it wrong
+  await play('h4'); assert.match(await text('.say'), /Not h4\. The move is/); assert.equal(await page.locator('#arrows line').count(), 1);
 });
 test('flashplay as Black, and with the colours swapped', async () => {
   await open('#study-sicilian-defense'); await page.click('[data-do=play]'); await myTurn(); assert.deepEqual(await played(), ['e4']);

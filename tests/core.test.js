@@ -36,7 +36,7 @@ test('reads PGN with clocks, and filters on White', () => {
 });
 test('positions alternate reviews with new lines and never repeat straight away', () => {
   const p = new Progress(), seen = []; let last = null;
-  for (let i = 0; i < 6; i++) { const l = pick(p, rep.lines, last, 0); assert.notEqual(l.done, last); seen.push(l.id); l.cards.forEach(k => p.card(k) ? p.answer(k, true, 0) : p.see(k, 0)); p.finish(l, 0); last = l.done; }
+  for (let i = 0; i < 6; i++) { const l = pick(p, rep.lines, last, 0); assert.notEqual(l.done, last); seen.push(l.id); l.cards.forEach(k => p.answer(k, i % 2 === 0, 0)); p.finish(l, 0); last = l.done; }
   assert.deepEqual(seen.slice(0, 2), [rep.lines[0].id, rep.lines[1].id]);
 });
 test('opening studies: one line per name, the right colour, and playable moves', () => {
