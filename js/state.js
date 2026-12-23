@@ -1,5 +1,5 @@
 // Data and settings that every page shares. Nothing here draws anything.
-import { Repertoire, Progress, analyse, openingStudy, setSide, slug } from './core.js';
+import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, slug } from './core.js';
 import * as remote from './remote.js';
 
 export const { read, save } = remote.store;
@@ -33,6 +33,8 @@ export const sel = st => cfg.sel[st.id] ??= { off: [], on: [], any: false, weak:
 export const isIn = (st, l) => l.small ? sel(st).on.includes(l.id) : !sel(st).off.includes(l.id);
 
 /* ---------- games ---------- */
+let book;
+export const opening = moves => (book ??= openingBook(names))(moves);
 export const db = { games: (read('games') || []).filter(g => g.side), reviews: read('reviews') || {}, report: null };
 export function setGames(list) { db.games = list; save('games', list.length ? list : null); refreshReport(); }
 export function refreshReport() { db.report = db.games.length ? analyse(rep, db.games) : null; }

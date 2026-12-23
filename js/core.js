@@ -130,15 +130,74 @@ export function analyse(rep, games) {
 
 /* ---------- game review ---------- */
 export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
-// evals: one per position, [centipawns for White, best move], starting before move one.
-export function review(evals, moves) {
-  const out = moves.map((san, i) => {
-    const sign = i % 2 ? -1 : 1, before = winPct(evals[i][0]), after = winPct(evals[i + 1][0]);
-    const loss = san === evals[i][1] ? 0 : Math.max(0, (before - after) * sign);
-    return { san, best: evals[i][1], loss, acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)), kind: loss >= 15 ? 'blunder' : loss >= 10 ? 'mistake' : loss >= 5 ? 'inaccuracy' : san === evals[i][1] ? 'best' : 'good' };
+// The kinds of moves, from best to worst.
+export const KINDS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+export const isBad = kind => KINDS.indexOf(kind) > 5;
+
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+// What the side to move wins by capturing on a square, if both sides keep taking back with their cheapest piece.
+function gain(g, sq) {
+  const takes = g.moves({ verbose: true }).filter(m => m.to === sq && m.captured).sort((a, b) => VALUE[a.piece] - VALUE[b.piece]);
+  if (!takes.length) return 0;
+  g.move(takes[0]); const v = VALUE[takes[0].captured] - gain(g, sq); g.undo();
+  return Math.max(0, v);
+}
+// Does this move leave a piece to be taken, for less than it won? Moving a piece that was already lost doesn't count.
+function sacrifice(m) {
+  const g = new Chess(m.after), won = m.captured ? VALUE[m.captured] : 0;
+  const lost = g.board().flat().filter(p => p && p.color === m.color && !'pk'.includes(p.type)).map(p => [gain(g, p.square), p.square]).sort((a, b) => b[0] - a[0])[0];
+  if (!lost || lost[0] - won < 2) return false;
+  if (lost[1] !== m.to || new Chess(m.before).inCheck()) return true;
+  const f = m.before.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+  return gain(new Chess(f.join(' ')), m.from) < lost[0];
+}
+// evals: one per position, starting before move one: [centipawns for White, best move, centipawns of the second-best move].
+// The last one is null if there was only one move, and missing in reviews saved by older versions.
+// book: how many moves at the start are known opening moves. The limits are the ones chess.com publishes.
+export function review(evals, moves, book = 0) {
+  const g = new Chess(), out = [];
+  moves.forEach((san, i) => {
+    const m = g.move(san), mine = cp => i % 2 ? 100 - winPct(cp) : winPct(cp), [cp, best, second] = evals[i], last = out[i - 1];
+    const before = mine(cp), after = mine(evals[i + 1][0]), loss = san === best ? 0 : Math.max(0, before - after);
+    let kind = san === best ? 'best' : loss < 2 ? 'excellent' : loss < 5 ? 'good' : loss < 10 ? 'inaccuracy' : loss < 20 ? 'mistake' : 'blunder';
+    if (i < book && loss < 10) kind = 'book';
+    else if (loss >= 10 && last?.loss >= 10 && after >= before - last.loss - 5) kind = 'miss'; // the other side slipped, and you let it go
+    else if (second != null && loss < 2) {
+      const other = mine(second), tookBack = m.captured && last?.m.captured && last.m.to === m.to;
+      if (after >= 45 && other < 90 && sacrifice(m)) kind = 'brilliant';
+      else if (kind === 'best' && before >= 40 && before - other >= 15 && !tookBack && !new Chess(m.before).inCheck()) kind = 'great'; // the only good move, and not a forced one
+    }
+    out.push({ m, san, best, loss, acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)), kind });
   });
-  const side = s => { const m = out.filter((_, i) => i % 2 === s), n = k => m.filter(x => x.kind === k).length; return { acc: m.length ? m.reduce((t, x) => t + x.acc, 0) / m.length : null, best: n('best'), good: n('good'), inaccuracy: n('inaccuracy'), mistake: n('mistake'), blunder: n('blunder') }; };
+  const side = s => { const l = out.filter((_, i) => i % 2 === s); return { acc: l.length ? l.reduce((t, x) => t + x.acc, 0) / l.length : null, ...Object.fromEntries(KINDS.map(k => [k, l.filter(x => x.kind === k).length])) }; };
   return { moves: out, w: side(0), b: side(1) };
+}
+
+/* ---------- which openings you play ---------- */
+// Recognizes openings by position, so another move order gives the same name. Making one takes about a second.
+export function openingBook(families) {
+  const known = new Map(), keys = new Map([['', { fen: new Chess().fen() }]]);
+  const walk = (moves, see) => {
+    let path = '';
+    moves.forEach((m, i) => {
+      const next = path + ' ' + m;
+      if (!keys.has(next)) { const g = new Chess(keys.get(path).fen); g.move(m); keys.set(next, { fen: g.fen(), k: key(g.fen()) }); }
+      path = next; see?.(keys.get(path).k, i + 1);
+    });
+    return keys.get(path).k;
+  };
+  for (const f of families) for (const [, v, m] of f.v) known.set(walk(m.split(' ')), /^(Accelerated )?London System/.test(v) || f.t.startsWith('London System') ? 'London System' : f.t); // the list files most of the London under other openings
+  // The opening's name, and how many moves were still in the list.
+  return moves => { const r = { name: '', book: 0 }; walk(moves.slice(0, 24), (k, n) => { if (known.has(k)) { r.name = known.get(k); r.book = n; } }); return r; };
+}
+// side: 'w', 'b' or '' for both. by: 'n' (most played) or 'win'.
+export function openingStats(games, side = '', by = 'n') {
+  const all = new Map();
+  for (const g of games) if (g.op && g.score != null && (!side || g.side === side)) {
+    const o = all.get(g.op) || { name: g.op, n: 0, won: 0 }; o.n++; o.won += g.score === 1; all.set(g.op, o);
+  }
+  const list = [...all.values()]; list.forEach(o => { o.win = Math.round(o.won / o.n * 100); });
+  return list.sort((a, b) => b[by] - a[by] || b.n - a.n || a.name.localeCompare(b.name));
 }
 
 export const numbered = (sans, start = 0) => sans.map((s, i) => { const p = i + start; return p % 2 ? (i ? s : (p + 1) / 2 + '...' + s) : p / 2 + 1 + '.' + s; }).join(' ');

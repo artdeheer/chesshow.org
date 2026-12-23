@@ -43,9 +43,18 @@
   --text-soft: #9b9da1;
   --accent: #e2b714;
   --on-accent: #2c2e31;  /* text on the accent colour */
-  --inaccuracy: #e2b714;
-  --mistake: #e8995a;
-  --error: #e8707c;      /* also blunders */
+  --error: #e8707c;
+  /* kinds of moves, after chess.com */
+  --brilliant: #26c2a3;
+  --great: #86afd6;
+  --best: #81b64c;
+  --excellent: #a9d67f;
+  --good: #b9c9a0;
+  --book: #d5a47d;
+  --inaccuracy: #f0c93a;
+  --mistake: #ff9f4f;
+  --miss: #ffa79c;
+  --blunder: #ff6b5e;
   --square-light: #d1d0c5;
   --square-dark: #84868b;
 }
@@ -58,9 +67,17 @@
   --text-soft: #5c6066;
   --accent: #7d6300;
   --on-accent: #ffffff;
+  --error: #b8232f;
+  --brilliant: #0b6a58;
+  --great: #2a5c8a;
+  --best: #3b6a14;
+  --excellent: #3f6b2a;
+  --good: #55622f;
+  --book: #7a5030;
   --inaccuracy: #7d6300;
   --mistake: #8f4a12;
-  --error: #b8232f;
+  --miss: #a5443a;
+  --blunder: #b8232f;
   --square-light: #f2f2f3;
   --square-dark: #9ba0a8;
 }

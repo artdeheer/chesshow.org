@@ -14,7 +14,7 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 
 - **Studies:** every opening has an analysis board with an evaluation bar, a list of lines, and flashplay.
 - **Flashplay:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. Ticked lines are in; smaller lines and other sensible replies can be added.
-- **Games:** import from chess.com, Lichess or a PGN. Stockfish reviews a game with a graph, accuracy, and every inaccuracy, mistake and blunder. London games are also compared with the study.
+- **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
 
 Keys: `enter` next position, `a` analyze, `h` hint, `esc` back, arrow keys to step through moves.
 

@@ -65,7 +65,7 @@ export function show() {
   document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === p.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (p.open?.(st)) return;
   // Redrawing replaces the buttons, so give the focus back to the same one.
-  const f = document.activeElement, same = f?.closest?.('main') && (f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'side', 'themeSet'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0]);
+  const f = document.activeElement, same = f?.closest?.('main') && (f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'side', 'colour', 'by', 'themeSet'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0]);
   $('#top').innerHTML = p.top?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
   if (same && shown === h) $('main ' + same)?.focus({ preventScroll: true });
   if (shown !== h) { const s = p.side?.(st); if (s) board.orient(s === 'b'); scrollTo(0, 0); shown = h; }

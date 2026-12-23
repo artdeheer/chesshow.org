@@ -51,35 +51,44 @@ export function parsePgn(text) {
   }
   return out;
 }
-const pts = (r, side) => r === '1-0' ? +(side === 'w') : r === '0-1' ? +(side === 'b') : .5;
+const pts = (r, side) => r === '1-0' ? +(side === 'w') : r === '0-1' ? +(side === 'b') : r === '1/2-1/2' ? .5 : null; // null: not finished
+// The moves of a chess.com game. Its PGNs are clean, and checking every move would freeze the page in a busy month.
+const plainMoves = pgn => pgn.slice(pgn.lastIndexOf(']\n\n') + 3).replace(/\{[^}]*\}/g, ' ').replace(/\d+\.+/g, ' ').trim().split(/\s+/).slice(0, -1);
+const START = new Chess().fen(), since = months => Date.now() - months * 30.5 * 864e5;
 
 export async function chessCom(user, months, tell) {
   const u = encodeURIComponent(user.trim().toLowerCase()), base = `https://api.chess.com/pub/player/${u}/games/archives`;
   const r = await fetch(base); if (!r.ok) throw fail('Chess.com', r, user);
-  const urls = (await r.json()).archives.slice(-months), out = [];
+  // The list only has months with games in them, so look at the date and don't just take the last few.
+  const from = since(months), urls = (await r.json()).archives.filter(a => { const [y, m] = a.split('/').slice(-2); return Date.UTC(y, m) > from; }), out = [];
   for (const [i, url] of urls.entries()) { // one at a time, as chess.com asks
     tell(`Chess.com: month ${i + 1} of ${urls.length}, ${out.length} games`);
     const m = await fetch(url); if (!m.ok) throw fail('Chess.com', m, user);
     for (const g of (await m.json()).games) {
-      if (g.rules !== 'chess' || !g.pgn) continue;
-      const p = parsePgn(g.pgn)[0];
+      if (g.rules !== 'chess' || !g.pgn || g.end_time * 1000 < from || g.initial_setup && g.initial_setup !== START) continue;
+      const moves = plainMoves(g.pgn), result = g.pgn.match(/\[Result "(.+?)"\]/)?.[1];
+      if (!moves.length || result === '*') continue; // nobody moved, or the game was aborted
       const side = g.white.username.toLowerCase() === user.trim().toLowerCase() ? 'w' : 'b', o = side === 'w' ? g.black : g.white;
-      if (p) out.push({ id: g.url, url: g.url, side, t: g.end_time * 1000, moves: p.moves, score: pts(p.h.Result, side), opp: o.username, elo: o.rating });
+      out.push({ id: g.url, url: g.url, side, t: g.end_time * 1000, moves, score: pts(result, side), opp: o.username, elo: o.rating });
     }
   }
   return out;
 }
 
 export async function lichess(user, months, tell) {
-  const q = new URLSearchParams({ since: Math.round(Date.now() - months * 30.5 * 864e5), max: 1000 });
+  const q = new URLSearchParams({ since: Math.round(since(months)), max: 1000 });
   tell('Lichess: downloading games');
   const r = await fetch(`${LI}/api/games/user/${encodeURIComponent(user.trim())}?${q}`, { headers: { Accept: 'application/x-ndjson', ...bearer() } });
   if (!r.ok) throw fail('Lichess', r, user);
-  return (await r.text()).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(g => g.variant === 'standard' && g.moves).map(g => {
+  // Lichess sends about 25 games a second, so count them as they come in.
+  const body = r.body.getReader(), dec = new TextDecoder(); let text = '', n = 0;
+  for (let x; !(x = await body.read()).done;) { const t = dec.decode(x.value, { stream: true }); text += t; n += t.split('\n').length - 1; tell(`Lichess: ${n} games`); }
+  return text.split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(g => g.variant === 'standard' && g.moves && !UNFINISHED.includes(g.status)).map(g => {
     const side = g.players.white.user?.name.toLowerCase() === user.trim().toLowerCase() ? 'w' : 'b', o = g.players[side === 'w' ? 'black' : 'white'];
-    return { id: g.id, url: LI + '/' + g.id, side, t: g.createdAt, moves: g.moves.split(' '), score: g.winner ? +(g.winner[0] === side) : .5, opp: o.user?.name || 'Stockfish', elo: o.rating };
+    return { id: g.id, url: LI + '/' + g.id, side, t: g.createdAt, moves: g.moves.split(' '), score: g.winner ? +(g.winner[0] === side) : .5, opp: o.user?.name || (o.aiLevel ? 'Stockfish level ' + o.aiLevel : 'anonymous'), elo: o.rating };
   });
 }
+const UNFINISHED = ['created', 'started', 'aborted', 'noStart', 'unknownFinish'];
 
 // Games from a PGN. Without a name, or if the name isn't in a game, you're taken to be White.
 export function fromPgn(text, user) {
