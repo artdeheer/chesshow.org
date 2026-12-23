@@ -18,6 +18,10 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 
 Keys: `enter` next position, `a` analyze, `h` hint, `esc` back, arrow keys to step through moves.
 
+## Change the look
+
+Everything about the look is in `css/theme.css`: colours, fonts, sizes, corners, spacing and the board. Change the values there and the whole site follows. `css/style.css` only arranges things. The logo is in `index.html` and `img/favicon.svg`.
+
 ## Change the lines
 
 Edit `data/lines.txt`, then rebuild and check:
@@ -42,7 +46,7 @@ After changing the lines, run `python3 tools/build_replies.py` as well. It looks
 
 ## Hosting
 
-Upload the folder to any static host with https. `tools`, `tests`, `serve.py` and `package.json` aren't needed there.
+Upload the folder to any static host with https. `tools`, `tests`, `serve.py`, `package.json` and `CLAUDE.md` aren't needed there.
 
 ## Licences of included parts
 
@@ -50,4 +54,4 @@ Upload the folder to any static host with https. `tools`, `tests`, `serve.py` an
 - `vendor/chess.js`: chess.js 1.4.0, BSD 2-Clause.
 - `js/pieces.js`: chess pieces by Colin M.L. Burnett (cburnett).
 - `data/openings.json`: Lichess chess-openings, CC0.
-- The colours follow Monkeytype's "serika" themes. No Monkeytype code is included.
+- The colours in `css/theme.css` follow Monkeytype's "serika" themes. No Monkeytype code is included.

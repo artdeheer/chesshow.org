@@ -1,0 +1,49 @@
+# Chesshow
+
+Static chess site: studies, flashplay (practise lines), and Stockfish review of your own games. Plain HTML, CSS and JavaScript modules, no framework and no build step. Read `README.md` for how to run it and how to change the lines.
+
+## Rules
+
+- **Simplistic.** Every screen shows as little as possible. Before adding a button or text, see if something can go instead. Extra options belong behind a `<details>`.
+- **The look will change.** It follows Monkeytype now, and will probably move away from it. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
+- **Words.** Openings are called *studies*, practising is *flashplay*. Interface text is short and lowercase; explanations are normal sentences.
+- **Checked moves only.** London moves are checked with Stockfish. Never add a White move the build tool warns about without a note that says why.
+- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`) without converting what's stored.
+- **No server and no tracking.** The browser talks directly to chess.com and Lichess.
+
+## Test before every commit
+
+```
+npm test                 # logic, a second
+npm install              # once, for the browser test
+npx playwright install chromium   # once, if Chrome isn't installed
+npm run test:browser     # clicks through the whole site, about half a minute
+SHOTS=/tmp/shots npm run test:browser   # also keeps screenshots; look at them after a visual change
+```
+
+The browser test replaces chess.com and Lichess with made-up answers, so it says nothing about the real sites.
+
+## Who owns what
+
+| Area | Files |
+|---|---|
+| Content: lines and explanations | `data/`, `tools/` |
+| Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/board.js` |
+| Games: import and review | `js/games.js`, `js/remote.js`, `js/engine.js` |
+| Shared, one agent at a time | `js/core.js`, `js/state.js`, `js/ui.js`, `js/app.js`, `js/settings.js`, `css/`, `index.html`, `tests/` |
+
+- Work on your own branch in your own git worktree. Stay in your own files. If you need a change in a shared file, make it a small separate commit.
+- Merge one finished task at a time, with both tests passing.
+
+## How the code fits together
+
+- `core.js`: logic without any page code (lines, spaced repetition, game review). Tested in Node.
+- `state.js`: loaded data, settings and progress.
+- `ui.js`: board, address bar and drawing. The comment at the top lists what a page can do.
+- Each page registers itself with `addPage(name, {...})`. `app.js` passes clicks and keys to the page you're on: `data-do="x"` calls `do.x()`, other `data-*` buttons go to `click()`.
+- Text from games, PGNs or Lichess goes through `esc()` before it becomes HTML.
+- `engine.js` runs one Stockfish search at a time. A new search cancels the old one, which then returns `null`.
+
+## Known limits
+
+- Checked studies (`checked: true`, now only the London) work for White only. The other studies work for both colours but come from a public list of names, and include bad moves.
