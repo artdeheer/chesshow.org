@@ -144,4 +144,4 @@ export function review(evals, moves) {
 }
 
 export const numbered = (sans, start = 0) => sans.map((s, i) => { const p = i + start; return p % 2 ? (i ? s : (p + 1) / 2 + '...' + s) : p / 2 + 1 + '.' + s; }).join(' ');
-export const evalText = cp => Math.abs(cp) > 9000 ? '#' + (cp > 0 ? '' : '-') + (10000 - Math.abs(cp)) : (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);
+export const evalText = cp => Math.abs(cp) > 9000 ? '#' + (cp > 0 ? '' : '-') + (10000 - Math.abs(cp)) : Math.abs(cp) < 5 ? '0.0' : (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);

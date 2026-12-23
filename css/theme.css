@@ -1,0 +1,66 @@
+/* THE LOOK OF THE SITE. To restyle it, change this file first: colours, fonts, sizes and corners all live here.
+   style.css only arranges things and refers to these names. No other file contains colours or fonts.
+
+   A theme is one :root[data-theme=...] block. To add one, copy a block, give it a name, and add that name
+   to THEMES in js/settings.js. The current colours follow Monkeytype's "serika" themes. */
+@import url('https://fonts.googleapis.com/css2?family=Lexend+Deca&family=Roboto+Mono:wght@400;500&display=swap');
+
+:root {
+  /* type */
+  --font: 'Roboto Mono', ui-monospace, monospace;
+  --font-title: 'Lexend Deca', sans-serif;
+  --size: 16px;
+  --size-small: 14px;
+  --size-title: 32px;
+  --size-number: 30px;
+
+  /* shape and space */
+  --radius: 8px;
+  --radius-board: 6px;
+  --gap: 24px;          /* between parts of a page */
+  --gap-big: 32px;      /* between sections */
+  --page: 1120px;       /* widest page */
+  --page-text: 720px;   /* widest list or form */
+
+  /* the board: the same in every theme unless a theme changes it */
+  --board-mark: #e2b714;     /* last move and selected square */
+  --board-wrong: #ca4754;
+  --board-hint: #0006;       /* dots on squares you can go to */
+  --board-label: #2c2e31;
+  --arrow: #b8860b;
+
+  /* evaluation bar, graph and win/draw/loss bars */
+  --side-white: #f1f0ea;
+  --side-draw: #8b8d91;
+  --side-black: #1d1e20;
+}
+
+:root, :root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #323437;
+  --bg-alt: #2c2e31;     /* buttons, fields, hovered rows */
+  --text: #d1d0c5;
+  --text-soft: #9b9da1;
+  --accent: #e2b714;
+  --on-accent: #2c2e31;  /* text on the accent colour */
+  --inaccuracy: #e2b714;
+  --mistake: #e8995a;
+  --error: #e8707c;      /* also blunders */
+  --square-light: #d1d0c5;
+  --square-dark: #84868b;
+}
+
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #e1e1e3;
+  --bg-alt: #d1d3d8;
+  --text: #323437;
+  --text-soft: #5c6066;
+  --accent: #7d6300;
+  --on-accent: #ffffff;
+  --inaccuracy: #7d6300;
+  --mistake: #8f4a12;
+  --error: #b8232f;
+  --square-light: #f2f2f3;
+  --square-dark: #9ba0a8;
+}

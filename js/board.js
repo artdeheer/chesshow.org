@@ -72,7 +72,7 @@ export class Board {
       const [x1, y1] = this.xy(a.from).map(v => v + .5), [x2, y2] = this.xy(a.to).map(v => v + .5);
       const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
       const bx = x2 - ux * .42, by = y2 - uy * .42;
-      return `<g fill="${a.color || '#b8860b'}" stroke="${a.color || '#b8860b'}" opacity=".85"><line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width=".17"/><path stroke="none" d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * .27} ${by + ux * .27}L${bx + uy * .27} ${by - ux * .27}Z"/></g>`;
+      return `<g><line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width=".17"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * .27} ${by + ux * .27}L${bx + uy * .27} ${by - ux * .27}Z"/></g>`;
     }).join('');
   }
   bad(sq) { this.sq(sq).classList.add('bad'); setTimeout(() => this.sq(sq).classList.remove('bad'), 700); }
