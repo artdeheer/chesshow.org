@@ -7,18 +7,19 @@ export const DAY = 864e5;
 const STEPS = [0, 1, 3, 7, 16, 35, 80]; // days until the next review, per box
 
 export class Repertoire {
-  constructor(data) {
-    this.chapters = data.ch; this.pos = data.pos; this.lines = [];
-    this.replies = {}; // position after White's move -> { black move: [line ids] }
-    this.at = {};      // White position -> line ids
+  constructor(data, side = 'w', prefix = '') { // side: whose moves you learn; prefix: keeps saved line ids of studies apart
+    const mine = side === 'w' ? 0 : 1;
+    this.side = side; this.chapters = data.ch; this.pos = data.pos; this.lines = [];
+    this.replies = {}; // position after your move -> { their move: [line ids] }
+    this.at = {};      // position where you move -> line ids
     data.ch.forEach((c, ci) => c.lines.forEach(l => {
-      l.ch = ci; l.done = l.id; this.lines.push(l);
+      l.ch = ci; l.done = prefix + l.id; this.lines.push(l);
       const g = new Chess(); l.keys = []; l.ks = [];
       l.m.forEach((s, i) => {
         const k = key(g.fen());
         l.ks.push(k);
-        if (i % 2 === 0) { l.keys.push(k); (this.at[k] ??= []).push(l.id); }
-        else { const r = (this.replies[k] ??= {}); (r[s] ??= []).push(l.id); }
+        if (i % 2 === mine) { l.keys.push(k); (this.at[k] ??= []).push(l.id); }
+        else if (i > mine) { const r = (this.replies[k] ??= {}); (r[s] ??= []).push(l.id); }
         g.move(s);
       });
       l.cards = l.keys;
@@ -87,10 +88,11 @@ export function setSide(st, side) {
 }
 
 const NEAR = 25; // centipawns: a move this close to the best one isn't a mistake
-export function judge(p, san) {
+// Evaluations are from White's side, so for Black the lowest one is the best.
+export function judge(p, san, side = 'w') {
   if (san === p.m) return 'match';
-  const t = p.top.find(x => x[1][0] === san);
-  return t && t[0] >= Math.max(p.v, p.top[0][0] - NEAR) - NEAR ? 'also' : 'miss';
+  const t = p.top.find(x => x[1][0] === san), sign = side === 'w' ? 1 : -1;
+  return t && t[0] * sign >= Math.max(p.v * sign, p.top[0][0] * sign - NEAR) - NEAR ? 'also' : 'miss';
 }
 
 // Follow one game through the repertoire and find where it left for good.

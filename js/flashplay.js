@@ -1,7 +1,7 @@
 // Flashplay: you find the moves, the site plays the other side.
 import { key, judge, pick } from './core.js';
 import * as engine from './engine.js';
-import { esc, rep, sel, isIn, prog, saveProg } from './state.js';
+import { esc, sel, isIn, prog, saveProg } from './state.js';
 import { addPage, here, go, show, draw, at, board, arrowOf } from './ui.js';
 import { openAnalysis, openLines } from './studies.js';
 
@@ -30,7 +30,7 @@ function later(f, ms) { const q = Q; q.wait = true; q.timer = setTimeout(() => {
 function endBook() { prog.finish(Q.line, Date.now()); saveProg(); Q.book = false; }
 function answer(m) {
   if (!Q || Q.wait) return; if (!Q.book) return answerFree(m);
-  const fen = at(Q).fen(), want = Q.line.m[Q.ply], k = card(want, fen), now = Date.now(), p = Q.st.checked && rep.pos[key(fen)];
+  const fen = at(Q).fen(), want = Q.line.m[Q.ply], k = card(want, fen), now = Date.now(), p = Q.st.rep?.pos[key(fen)];
   if (m.san === want) {
     if (!Q.tries) prog.answer(k, true, now); // after a mistake or a hint it's already counted as wrong
     saveProg(); Q.tries = 0; Q.said = ''; Q.note = p ? p.n : ''; push(m.san);
@@ -38,7 +38,7 @@ function answer(m) {
     return show();
   }
   const other = !p && Q.st.moves[key(fen)]?.[m.san];
-  if (other || (p && judge(p, m.san) === 'also')) { Q.said = other ? `${m.san} belongs to ${other}. This one is ${Q.line.t}.` : `${m.san} is fine too, but this line has another move.`; return show(); }
+  if (other || (p && judge(p, m.san, Q.st.side) === 'also')) { Q.said = other ? `${m.san} belongs to ${other}. This one is ${Q.line.t}.` : `${m.san} is fine too, but this line has another move.`; return show(); }
   Q.tries++; Q.wrong.add(Q.ply); Q.said = `Not ${m.san}. The move is ${want}.`; Q.hint = Q.ply;
   if (Q.tries === 1) { prog.answer(k, false, now); saveProg(); }
   show(); board.bad(m.to);

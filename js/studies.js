@@ -2,7 +2,7 @@
 import { key, setSide, numbered, evalText } from './core.js';
 import * as remote from './remote.js';
 import * as engine from './engine.js';
-import { esc, many, rep, studies, byId, sel, isIn, cfg, saveCfg, prog } from './state.js';
+import { esc, many, studies, byId, sel, isIn, cfg, saveCfg, prog } from './state.js';
 import { $, addPage, here, go, show, at, board, setEval, navRow, moveList } from './ui.js';
 import * as flashplay from './flashplay.js';
 
@@ -37,7 +37,7 @@ function studyPanel(st) {
   <label class="check"><input type="checkbox" id="weak"${s.weak ? ' checked' : ''}>only lines I get wrong</label></div>`;
 }
 function studyUnder() {
-  const g = at(A), prev = A.ply % 2 ? rep.pos[key(at(A, A.ply - 1).fen())] : null, note = byId[A.id].checked && prev && prev.m === A.moves[A.ply - 1] ? prev.n : '';
+  const g = at(A), prev = A.ply ? byId[A.id].rep?.pos[key(at(A, A.ply - 1).fen())] : null, note = prev && prev.m === A.moves[A.ply - 1] ? prev.n : '';
   return `${navRow()}${A.moves.length ? moveList(A) : ''}${note ? `<p>${esc(note)}</p>` : ''}<p class="eng" id="eng"></p>
   <details id="more"${openMore ? ' open' : ''}><summary>more</summary><div id="pvs"></div><div id="exp" class="soft">${remote.auth() ? '' : `Log in with Lichess under <a href="#games">games</a> to see what people around ${esc(cfg.rating)} play here.`}</div><a href="https://lichess.org/analysis/standard/${esc(g.fen().replace(/ /g, '_'))}" target="_blank" rel="noopener">open on Lichess</a></details>`;
 }

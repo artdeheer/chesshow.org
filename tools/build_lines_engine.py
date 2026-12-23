@@ -1,7 +1,18 @@
 """Small wrapper around the bundled Stockfish, used by the build tools."""
-import subprocess,chess,re,json,pathlib
+import subprocess,sys,chess,re,json,pathlib
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 CACHE=ROOT/'tools/.engine-cache.json'
+# One entry per checked study. side: whose moves are learned. like: moves the small replies prefer when they cost nothing.
+STUDIES={
+    'london-system':dict(side=chess.WHITE,lines='lines.txt',out='repertoire.json',replies='replies.json',
+        like='Bf4 e3 Nf3 c3 Nd2 Nbd2 Ngf3 Bd3 Bg3 h3 Be2 O-O'), # stay in the London when it costs nothing
+}
+def study():
+    name=sys.argv[1] if len(sys.argv)>1 else 'london-system'
+    if name not in STUDIES: sys.exit('unknown study, pick one of: '+', '.join(STUDIES))
+    return STUDIES[name]
+def for_white(b,v): # the engine scores for the side to move, the data files always for White
+    return v if b.turn else -v
 class E:
     def __init__(s):
         s.p=subprocess.Popen(['node',str(ROOT/'vendor/stockfish/stockfish-19-lite-single.js')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)

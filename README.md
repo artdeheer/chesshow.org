@@ -32,9 +32,11 @@ python3 tools/build_lines.py
 npm test
 ```
 
-`#` starts a chapter (`title | goal | short name`), `=` starts a line (`title | id | goal`), and the moves follow on the next line. Text in `{}` explains the White move before it. White may have only one move per position. The build prints a warning for White moves more than 0.25 pawns worse than Stockfish's choice. Keep line ids stable, because saved progress uses them.
+`#` starts a chapter (`title | goal | short name`), `=` starts a line (`title | id | goal`), and the moves follow on the next line. Text in `{}` explains the move before it. You may have only one move per position, and every line ends with your move. The build prints a warning for moves of yours more than 0.25 pawns worse than Stockfish's choice. Keep line ids stable, because saved progress uses them.
 
 After changing the lines, run `python3 tools/build_replies.py` as well. It looks for Black replies the lines don't cover and writes White's answers to `data/replies.json`. That takes about 20 minutes.
+
+Both tools build the London unless you name another study from `STUDIES` in `tools/build_lines_engine.py`, which also says whose moves are learned. Evaluations in the data files are always from White's side.
 
 `data/openings.json` comes from https://github.com/lichess-org/chess-openings (public domain). Rebuild it with `python3 tools/build_openings.py FOLDER`, where the folder holds that project's `a.tsv` to `e.tsv`.
 

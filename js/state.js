@@ -9,11 +9,16 @@ const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u
 
 /* ---------- studies ---------- */
 const [london, extra, names] = await Promise.all(['data/repertoire.json', 'data/replies.json', 'data/openings.json'].map(json));
-extra.lines.forEach(l => { l.cut = 2 * parseInt(l.t) - 1; }); // where the line leaves the main one
-export const rep = new Repertoire({ ch: [...london.ch, { t: 'Smaller lines', lines: extra.lines }], pos: { ...extra.pos, ...london.pos } });
-export const LONDON = 'london-system';
-// checked: every move was checked with Stockfish, and positions come with explanations.
-export const studies = [{ id: LONDON, t: 'London System', side: 'w', checked: true, lines: rep.lines, n: 1e9 },
+export const LONDON = 'london-system'; // its saved line ids have no prefix, they're older than the other checked studies
+function checkedStudy(id, t, side, main, extra) {
+  extra.lines.forEach(l => { l.cut = 2 * parseInt(l.t) - (side === 'w' ? 1 : 2); }); // where the line leaves the main one
+  const rep = new Repertoire({ ch: [...main.ch, { t: 'Smaller lines', lines: extra.lines }], pos: { ...extra.pos, ...main.pos } }, side, id === LONDON ? '' : id + '/');
+  return { id, t, side, checked: true, rep, lines: rep.lines, n: 1e9 };
+}
+// checked: every move was checked with Stockfish, and positions (in rep) come with explanations.
+const londonStudy = checkedStudy(LONDON, 'London System', 'w', london, extra);
+export const rep = londonStudy.rep; // your games are compared with the London only
+export const studies = [londonStudy,
   ...names.filter(f => !f.t.startsWith('London System')).map(f => ({ id: slug(f.t), t: f.t, f, n: f.v.length }))].sort((a, b) => b.n - a.n);
 export const byId = Object.fromEntries(studies.map(s => [s.id, s]));
 

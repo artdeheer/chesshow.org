@@ -12,6 +12,15 @@ const game = (s, score = 1) => ({ moves: s.split(' '), score, url: 'x' });
 test('every line starts with White and every White move has one answer and a note', () => {
   for (const l of rep.lines) l.ks.forEach((k, i) => { if (i % 2 === 0) { assert.equal(rep.pos[k].m, l.m[i], l.id); assert.ok(l.small || rep.pos[k].n, l.id); } });
 });
+test('a study for Black: your moves are the second ones, and low evaluations are good', () => {
+  const p = { m: 'c6', v: 30, top: [[20, ['e5']], [30, ['c6']], [44, ['c5']], [90, ['f6']]], n: 'x' };
+  const r = new Repertoire({ ch: [{ t: 'x', lines: [{ id: 'a', m: ['e4', 'c6', 'd4', 'd5'] }, { id: 'b', m: ['e4', 'c6', 'Nc3', 'd5'] }] }], pos: {} }, 'b', 'test/');
+  const g = new Chess(); g.move('e4'); const k = key(g.fen()); g.move('c6');
+  assert.deepEqual(r.at[k], ['a', 'b']); assert.equal(r.byId.a.cards.length, 2); assert.equal(r.byId.a.cards[0], k);
+  assert.deepEqual(Object.keys(r.replies), [key(g.fen())]); assert.deepEqual(Object.keys(r.replies[key(g.fen())]), ['d4', 'Nc3']);
+  assert.equal(r.byId.a.done, 'test/a'); assert.equal(rep.byId.setup.done, 'setup');
+  assert.deepEqual(['c6', 'e5', 'c5', 'f6', 'a6'].map(m => judge(p, m, 'b')), ['match', 'also', 'also', 'miss', 'miss']);
+});
 test('finds where you or your opponent left the lines', () => {
   assert.equal(follow(rep, 'd4 d5 Bf4 Nf6 e3 Nh5 Bg3'.split(' ')).out.by, 'you');
   const t = follow(rep, 'd4 d5 Bf4 h5 e3'.split(' ')); assert.equal(t.out.by, 'them'); assert.equal(t.out.san, 'h5');
