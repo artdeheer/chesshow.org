@@ -1,0 +1,108 @@
+// Everything that talks to chess.com and Lichess. Runs in the visitor's browser; there is no server.
+import { Chess } from './core.js';
+
+const LI = 'https://lichess.org', CLIENT = 'chesshow.org';
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+export const auth = () => read('lichess');
+export const store = { read, save };
+
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+const home = () => location.origin + location.pathname;
+
+// OAuth with PKCE. No scopes: the token can only read what's public anyway.
+export async function login() {
+  const verifier = rand(), state = rand();
+  sessionStorage.setItem('pkce', JSON.stringify({ verifier, state, back: location.hash }));
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.href = LI + '/oauth?' + new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: home(), code_challenge_method: 'S256', code_challenge: challenge, state });
+}
+export async function finishLogin() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return null;
+  const p = JSON.parse(sessionStorage.getItem('pkce') || 'null'); sessionStorage.removeItem('pkce');
+  history.replaceState(null, '', home() + (p?.back || '#games'));
+  if (q.has('error')) return 'Lichess login was cancelled.';
+  if (!p || q.get('state') !== p.state) return 'The Lichess login didn\'t match this browser. Please try again.';
+  const r = await fetch(LI + '/api/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: q.get('code'), code_verifier: p.verifier, redirect_uri: home(), client_id: CLIENT }) });
+  if (!r.ok) return `Lichess refused the login (${r.status}).`;
+  const token = (await r.json()).access_token;
+  const me = await fetch(LI + '/api/account', { headers: { Authorization: 'Bearer ' + token } });
+  if (!me.ok) return `Couldn't read your Lichess account (${me.status}).`;
+  save('lichess', { token, name: (await me.json()).username });
+  return null;
+}
+export async function logout() {
+  const a = auth(); save('lichess', null);
+  if (a) await fetch(LI + '/api/token', { method: 'DELETE', headers: { Authorization: 'Bearer ' + a.token } }).catch(() => {});
+}
+const bearer = () => { const a = auth(); return a ? { Authorization: 'Bearer ' + a.token } : {}; };
+
+const fail = (site, r, user) => new Error(r.status === 404 ? `${site} doesn't know the player "${user}".` : r.status === 429 ? `${site} says there were too many requests. Wait a minute and try again.` : `${site} answered with error ${r.status}.`);
+
+export function parsePgn(text) {
+  const out = [];
+  for (const part of text.split(/\r?\n(?=\[Event )/)) {
+    if (!part.trim()) continue;
+    const c = new Chess();
+    try { c.loadPgn(part); } catch { continue; }
+    if (c.history().length) out.push({ moves: c.history(), h: c.getHeaders() });
+  }
+  return out;
+}
+const pts = (r, side) => r === '1-0' ? +(side === 'w') : r === '0-1' ? +(side === 'b') : .5;
+
+export async function chessCom(user, months, tell) {
+  const u = encodeURIComponent(user.trim().toLowerCase()), base = `https://api.chess.com/pub/player/${u}/games/archives`;
+  const r = await fetch(base); if (!r.ok) throw fail('Chess.com', r, user);
+  const urls = (await r.json()).archives.slice(-months), out = [];
+  for (const [i, url] of urls.entries()) { // one at a time, as chess.com asks
+    tell(`Chess.com: month ${i + 1} of ${urls.length}, ${out.length} games`);
+    const m = await fetch(url); if (!m.ok) throw fail('Chess.com', m, user);
+    for (const g of (await m.json()).games) {
+      if (g.rules !== 'chess' || !g.pgn) continue;
+      const p = parsePgn(g.pgn)[0];
+      const side = g.white.username.toLowerCase() === user.trim().toLowerCase() ? 'w' : 'b', o = side === 'w' ? g.black : g.white;
+      if (p) out.push({ id: g.url, url: g.url, side, t: g.end_time * 1000, moves: p.moves, score: pts(p.h.Result, side), opp: o.username, elo: o.rating });
+    }
+  }
+  return out;
+}
+
+export async function lichess(user, months, tell) {
+  const q = new URLSearchParams({ since: Math.round(Date.now() - months * 30.5 * 864e5), max: 1000 });
+  tell('Lichess: downloading games');
+  const r = await fetch(`${LI}/api/games/user/${encodeURIComponent(user.trim())}?${q}`, { headers: { Accept: 'application/x-ndjson', ...bearer() } });
+  if (!r.ok) throw fail('Lichess', r, user);
+  return (await r.text()).split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(g => g.variant === 'standard' && g.moves).map(g => {
+    const side = g.players.white.user?.name.toLowerCase() === user.trim().toLowerCase() ? 'w' : 'b', o = g.players[side === 'w' ? 'black' : 'white'];
+    return { id: g.id, url: LI + '/' + g.id, side, t: g.createdAt, moves: g.moves.split(' '), score: g.winner ? +(g.winner[0] === side) : .5, opp: o.user?.name || 'Stockfish', elo: o.rating };
+  });
+}
+
+// Games from a PGN. Without a name, or if the name isn't in a game, you're taken to be White.
+export function fromPgn(text, user) {
+  const u = user.trim().toLowerCase();
+  return parsePgn(text).map(p => {
+    const side = u && (p.h.Black || '').toLowerCase() === u ? 'b' : 'w', url = [p.h.Link, p.h.Site].find(x => /^https:\/\//.test(x || '')) || '';
+    return { id: url || slugless(p.moves.join(' ') + p.h.Date), url, side, t: Date.parse((p.h.UTCDate || p.h.Date || '').replace(/\./g, '-')) || Date.now(), moves: p.moves, score: pts(p.h.Result, side), opp: (side === 'w' ? p.h.Black : p.h.White) || '?', elo: +(side === 'w' ? p.h.BlackElo : p.h.WhiteElo) || null };
+  });
+}
+const slugless = s => 'pgn:' + s;
+
+// Real move statistics around a rating. Lichess requires a login for this since 2026.
+const cache = new Map();
+export async function explorer(fen, rating) {
+  if (!auth()) return null;
+  const groups = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+  const i = Math.max(0, groups.findLastIndex(g => g <= rating)), rs = [groups[i], groups[i + 1]].filter(Boolean).join(',');
+  const id = rs + fen;
+  if (!cache.has(id)) {
+    const r = await fetch('https://explorer.lichess.org/lichess?' + new URLSearchParams({ variant: 'standard', fen, speeds: 'blitz,rapid,classical', ratings: rs, moves: 8, topGames: 0, recentGames: 0 }), { headers: bearer() });
+    if (r.status === 401) { save('lichess', null); throw new Error('Your Lichess login has expired. Log in again under games.'); }
+    if (!r.ok) throw fail('Lichess', r, '');
+    cache.set(id, await r.json());
+  }
+  return cache.get(id);
+}

@@ -1,0 +1,53 @@
+# Chesshow
+
+A static web app for learning chess openings and going over your own games. It has no server, no build step and no accounts of its own: progress is stored in your browser, and Stockfish runs there too.
+
+## Run it
+
+```
+python3 serve.py
+```
+
+Then open http://localhost:8000. Opening `index.html` as a file doesn't work, because browsers block modules and the engine there.
+
+## What it does
+
+- **Studies:** every opening has an analysis board with an evaluation bar, a list of lines, and flashplay.
+- **Flashplay:** the site plays the other side, you find the moves. New moves are shown with an arrow once and asked from memory later. After the line Stockfish plays on until you go to the next position. Ticked lines are in; smaller lines and other sensible replies can be added.
+- **Games:** import from chess.com, Lichess or a PGN. Stockfish reviews a game with a graph, accuracy, and every inaccuracy, mistake and blunder. London games are also compared with the study.
+
+Keys: `enter` next position, `a` analyze, `h` hint, `esc` back, arrow keys to step through moves.
+
+## Change the lines
+
+Edit `data/lines.txt`, then rebuild and check:
+
+```
+pip install chess
+python3 tools/build_lines.py
+npm test
+```
+
+`#` starts a chapter (`title | goal | short name`), `=` starts a line (`title | id | goal`), and the moves follow on the next line. Text in `{}` explains the White move before it. White may have only one move per position. The build prints a warning for White moves more than 0.25 pawns worse than Stockfish's choice. Keep line ids stable, because saved progress uses them.
+
+After changing the lines, run `python3 tools/build_replies.py` as well. It looks for Black replies the lines don't cover and writes White's answers to `data/replies.json`. That takes about 20 minutes.
+
+`data/openings.json` comes from https://github.com/lichess-org/chess-openings (public domain). Rebuild it with `python3 tools/build_openings.py FOLDER`, where the folder holds that project's `a.tsv` to `e.tsv`.
+
+## The APIs
+
+- **chess.com:** public data, username only, no login.
+- **Lichess games:** public, username only.
+- **Lichess opening statistics:** needs a login (OAuth with PKCE, no scopes, no client secret). It works on `localhost` and over https. The token is stored in the browser's local storage.
+
+## Hosting
+
+Upload the folder to any static host with https. `tools`, `tests`, `serve.py` and `package.json` aren't needed there.
+
+## Licences of included parts
+
+- `vendor/stockfish/`: Stockfish.js, GPL v3. See `vendor/stockfish/STOCKFISH-LICENSE.txt`. If you publish the site, link to the source: https://github.com/nmrugg/stockfish.js
+- `vendor/chess.js`: chess.js 1.4.0, BSD 2-Clause.
+- `js/pieces.js`: chess pieces by Colin M.L. Burnett (cburnett).
+- `data/openings.json`: Lichess chess-openings, CC0.
+- The colours follow Monkeytype's "serika" themes. No Monkeytype code is included.

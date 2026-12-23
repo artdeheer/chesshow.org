@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chesshow</title>
+<meta name="description" content="Study chess openings by playing them: the site answers, you find the next move. With an analysis board and Stockfish review of your own games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23323437'/%3E%3Cpath transform='translate(4 3.5) scale(.78)' d='M9 29h16c0-4 1-7 1-12C26 9 21 4 14 4l-2-3-2 4C7 8 5 12 3 16c-1 3 2 5 4 4l3-2 5-1c-1 4-6 6-6 12z' fill='%23e2b714'/%3E%3C/svg%3E">
+<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.settings||'{}').theme||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a id="logo" href="#studies"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M9 29h16c0-4 1-7 1-12C26 9 21 4 14 4l-2-3-2 4C7 8 5 12 3 16c-1 3 2 5 4 4l3-2 5-1c-1 4-6 6-6 12zM12.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg><h1>chesshow</h1></a>
+  <nav aria-label="Main"><a href="#studies">studies</a><a href="#games">games</a><a href="#settings">settings</a></nav>
+</header>
+<main>
+  <section id="top"></section>
+  <section id="play" aria-label="Board">
+    <div id="stage"><div id="eval" role="img"><i></i><span></span></div><div id="board"></div></div>
+    <div id="under"></div>
+  </section>
+  <section id="panel"></section>
+</main>
+<noscript>This site needs JavaScript.</noscript>
+<p id="fileWarn" hidden>Open this site through a web server, not as a file. In the project folder run <code>python3 serve.py</code> and go to <a href="http://localhost:8000">localhost:8000</a>.</p>
+<script>if(location.protocol==='file:')document.getElementById('fileWarn').hidden=false</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
