@@ -6,5 +6,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
     def log_message(self, *a): pass
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-print(f'chesshow is running on http://localhost:{port} (stop with ctrl+c)')
+print(f'Chesshow is running on http://localhost:{port} (stop with ctrl+c)')
 http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Handler, directory=pathlib.Path(__file__).parent)).serve_forever()
