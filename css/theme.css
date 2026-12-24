@@ -43,6 +43,19 @@
   --side-draw: #8b8d91;
   --side-black: #1d1e20;
 
+  /* discs behind the white marks for kinds of moves */
+  --mark-brilliant: #0fa39a;
+  --mark-great: #3d7fd6;
+  --mark-best: #4f9a2c;
+  --mark-excellent: #5aa845;
+  --mark-good: #7d9a55;
+  --mark-book: #a9744a;
+  --mark-inaccuracy: #d99a00;
+  --mark-mistake: #ec7a1c;
+  --mark-miss: #e8564d;
+  --mark-blunder: #d3232f;
+  --on-mark: #ffffff;
+
   /* results of games */
   --won: #558529;
   --lost: #cf4350;

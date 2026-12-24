@@ -76,7 +76,15 @@ async function runReview() {
 }
 const leaveGame = m => openAnalysis(LONDON, [...R.moves.slice(0, R.ply), m.san], R.ply + 1, '#review');
 const said = { brilliant: 'brilliant: a sacrifice that works', great: 'a great move, the only good one here', best: 'the best move', excellent: 'excellent', good: 'good', book: 'a known opening move', inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a miss: a chance let go', blunder: 'a blunder' };
-const SIGNS = { brilliant: '!!', great: '!', best: '★', excellent: '✓', good: '•', book: '≡', inaccuracy: '?!', mistake: '?', miss: '×', blunder: '??' };
+// The marks for the kinds of moves: white shapes on a coloured disc.
+const bang = x => `<path d="M${x} 5.8v7.6"/><circle cx="${x}" cy="17.6" r="1.2"/>`, ask = x => `<path d="M${x - 2.7} 8.7a2.75 2.75 0 1 1 4.3 2.3c-1.1.8-1.6 1.3-1.6 2.6"/><circle cx="${x}" cy="17.6" r="1.2"/>`;
+const SIGNS = {
+  brilliant: '<path class="full" d="M7.6 5.5h8.8L20 10l-8 9.5L4 10z"/><path class="cut" d="M4.6 10h14.8M9 10l3 8M15 10l-3 8M9 10l3-4 3 4"/>', great: bang(12),
+  best: '<path class="full" d="M12 4.2l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.6L7.2 19l1-5.4-4-3.7 5.4-.7z"/>', excellent: '<path d="M4.5 12.5l3.5 3.7 6-7.4M11.5 15.7l.6.5 7-8.4"/>', good: '<path d="M6.5 12.5l4 4 7.5-8.7"/>',
+  book: '<path class="full" d="M4 6.5c3-.9 5.5-.6 7.3.7v11c-1.8-1.2-4.3-1.5-7.3-.7zM20 6.5c-3-.9-5.5-.6-7.3.7v11c1.8-1.2 4.3-1.5 7.3-.7z"/>',
+  inaccuracy: ask(9) + bang(16), mistake: ask(12), miss: '<path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/>', blunder: ask(8.3) + ask(16),
+};
+for (const k in SIGNS) SIGNS[k] = `<svg viewBox="0 0 24 24">${SIGNS[k]}</svg>`;
 const sign = k => `<span class="sign k ${k}" aria-hidden="true">${SIGNS[k]}</span>`;
 const other = c => c === 'w' ? 'b' : 'w';
 // The name bar above or below the board: whoever sits at that side.
@@ -84,6 +92,8 @@ function bar(up) {
   const c = (board.flipped ? 'b' : 'w') === 'w' === up ? 'b' : 'w', g = R.g, mine = c === g.side;
   return `<p class="who pl ${c}">${mine ? player('you', g.mine) : player(g.opp, g.elo)}${g.score == null ? '' : `<span class="soft">${(mine ? g.score : 1 - g.score) === .5 ? '½' : mine ? g.score : 1 - g.score}</span>`}</p>`;
 }
+// The best move only shows by itself after a bad one; otherwise there's a button for it.
+const tip = m => m.best && m.best !== m.san && (isBad(m.kind) || R.tip === R.ply);
 function reviewPanel() {
   const { g, r } = R, me = g.side, keys = `<div class="keys"><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div>`;
   const head = `<div class="head"><button class="tool" data-go="#games" aria-label="back to games" title="back to games">‹</button><h2>game review</h2>${/^https:/.test(g.url) ? `<a class="soft" href="${esc(g.url)}" target="_blank" rel="noopener">original</a>` : ''}</div>`;
@@ -93,7 +103,7 @@ function reviewPanel() {
   const line = k => `${word(k, k)}<span class="k ${k}">${r[me][k]}</span>${sign(k)}<span class="k ${k}">${r[other(me)][k]}</span>`;
   const row = (t, f) => `<span>${t}</span>${f(r[me])}<i></i>${f(r[other(me)])}`;
   return `${head}
-  <p class="say">${m ? `${sign(m.kind)}<span>${word(m.kind, esc(numbered([m.san], R.ply - 1)))} is ${said[m.kind]}${m.san === m.best || !m.best ? '.' : `. ${isBad(m.kind) ? 'Best was' : 'The engine liked'} ${word('best', esc(m.best))}.`}</span>` : '<span class="soft">Step through the game, or jump to the key moments.</span>'}</p>
+  <p class="say">${m ? `${sign(m.kind)}<span>${word(m.kind, esc(numbered([m.san], R.ply - 1)))} is ${said[m.kind]}${tip(m) ? `. Best was ${word('best', esc(m.best))}.` : '.'}</span>${m.best && m.best !== m.san && !tip(m) ? '<button class="bare tiny" data-do="best">show best move</button>' : ''}` : '<span class="soft">Step through the game, or jump to the key moments.</span>'}</p>
   <svg id="graph" role="img" aria-label="evaluation during the game"></svg>
   ${peopleOpen() ? `<div class="slot">${peopleBox()}</div>` : `<div class="slot acc"><span></span><span>you</span><i></i><span title="${esc(g.opp)}">${esc(g.opp)}</span>${row('accuracy', x => `<strong>${x.acc?.toFixed(1) ?? '-'}</strong>`)}${r.w.like || r.b.like ? row('<span title="A rough guess from how much each move cost">played like</span>', x => `<span>${x.like ?? '-'}</span>`) : ''}
     ${['brilliant', 'great', 'best', 'mistake', 'blunder'].map(line).join('')}${openKinds ? ['excellent', 'good', 'book', 'inaccuracy', 'miss'].map(line).join('') : ''}</div>`}
@@ -157,18 +167,19 @@ addPage('review', {
     graph(); loadPeople(at(R).fen()); const e = R.evals[R.ply]; if (e) setEval(e[0]);
     const l = $('.pairs'), c = l?.querySelector('[aria-current]'); if (l) l.scrollTop = c ? c.offsetTop - l.offsetTop - l.clientHeight / 2 : 0;
   },
-  badge() { const m = R.r && R.ply && R.r.moves[R.ply - 1]; return m ? { sq: m.m.to, cls: 'sign k ' + m.kind, text: SIGNS[m.kind] } : null; },
+  badge() { const m = R.r && R.ply && R.r.moves[R.ply - 1]; return m ? { sq: m.m.to, cls: 'sign k ' + m.kind, html: SIGNS[m.kind] } : null; },
   move: leaveGame, click(d) { if (d.san) leaveGame(d); },
   // The move that was played, in the colour of its kind, and the best move if that was another one.
   arrows() {
     const m = R.r && R.ply && R.r.moves[R.ply - 1]; if (!m) return [];
     const fen = at(R, R.ply - 1).fen(), arrow = (san, kind) => ({ ...arrowOf(fen, san), cls: 'k ' + kind });
-    return [...(m.best && m.best !== m.san ? [arrow(m.best, 'best')] : []), arrow(m.san, m.kind)];
+    return [...(tip(m) ? [arrow(m.best, 'best')] : []), arrow(m.san, m.kind)];
   },
   enter() { if (!R.r) runReview(); }, leave() { R.run++; engine.stop(); },
   do: {
     moment() { const l = R.r.moves.map((x, i) => isKey(x.kind) ? i + 1 : 0).filter(Boolean); if (l.length) step(l.find(p => p > R.ply) || l[0]); },
     people: togglePeople, peopleLogin() { remote.login('#games').catch(() => {}); }, // the open game is gone after logging in
+    best() { R.tip = R.ply; show(); },
     kinds() { openKinds = !openKinds; show(); },
   },
 });

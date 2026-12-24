@@ -113,7 +113,12 @@ test('games: review, with key moments, arrows and kinds of moves', async () => {
   await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); await page.locator('[data-do=moment]').waitFor({ timeout: 60000 });
   await page.click('[data-do=moment]'); assert.match(await text('.say'), /brilliant|great|mistake|miss|blunder/); assert.ok(await page.locator('#badge').isVisible()); await shot('review');
   assert.match(await text('#above'), /Foe2\s+\(1500\)/); assert.match(await text('#under'), /you\s+\(1510\)/);
-  await page.click('[data-ply="1"]'); assert.ok(await page.locator('#arrows .k').count() >= 1);
+  // the best move shows by itself only after a bad move; otherwise there's a button for it
+  for (let p = 1, asked = false; p <= 13; p++) {
+    await page.click(`[data-ply="${p}"]`); const bad = /inaccuracy|mistake|miss|blunder/.test(await text('.say')), button = page.locator('[data-do=best]'), best = page.locator('#arrows g');
+    assert.equal(await best.count(), bad ? 2 : 1, 'move ' + p); if (bad) assert.equal(await button.count(), 0);
+    else if (!asked && await button.count()) { asked = true; await button.click(); assert.equal(await best.count(), 2); assert.match(await text('.say'), /Best was/); }
+  }
   assert.equal(await page.getByText('inaccuracy', { exact: true }).count(), 0); await page.click('[data-do=kinds]'); await page.click('[data-step="1"]'); assert.ok(await page.getByText('inaccuracy', { exact: true }).isVisible());
   await square('a2'); await square('a3'); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#graph').waitFor();
   await page.click('nav a[href="#games"]'); await page.click('#openings summary'); await page.locator('[data-theirs]').first().click(); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#games').waitFor();

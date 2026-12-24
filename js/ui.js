@@ -7,7 +7,7 @@
 //   side(st)       'w' or 'b': who sits at the bottom
 //   open(st)       runs before drawing; return true to stop, when it goes elsewhere
 //   top(st), above(st), under(st), panel(st)    HTML at the top, right above, under and next to the board
-//   badge()        a mark on a square: { sq, cls, text }
+//   badge()        a mark on a square: { sq, cls, html }
 //   after(st)      runs when the HTML is in place
 //   move(m)        a move was made on the board
 //   mine(g), arrows(g, fen, live)    may you move, and which arrows to show
