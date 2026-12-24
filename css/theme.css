@@ -3,12 +3,13 @@
 
    A theme is one :root[data-theme=...] block. To add one, copy a block, give it a name, and add that name
    to THEMES in js/settings.js. The colours follow Monkeytype's "serika" themes, the shapes are like chess.com's. */
-@import url('https://fonts.googleapis.com/css2?family=Lexend+Deca&family=Roboto+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bungee&family=Lexend+Deca&family=Roboto+Mono:wght@400;500&display=swap');
 
 :root {
   /* type */
   --font: 'Roboto Mono', ui-monospace, monospace;
   --font-title: 'Lexend Deca', sans-serif;
+  --font-game: 'Bungee', 'Lexend Deca', sans-serif; /* minigames, always in capitals */
   --size: 16px;
   --size-small: 14px;
   --size-tiny: 12px;     /* board letters, marks */
