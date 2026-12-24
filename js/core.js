@@ -46,7 +46,8 @@ export class Progress {
   finish(l, now) { this.s.done[l.done] ??= now; }
   dueLines(lines, now) { return lines.filter(l => this.learned(l) && l.cards.some(k => this.due(k, now))); }
   // Lines with a move you got wrong and haven't made solid yet.
-  shaky(lines) { return lines.filter(l => l.cards.some(k => { const c = this.card(k); return c && c.miss && c.box < 3; })); }
+  isShaky(k) { const c = this.card(k); return !!c && c.miss > 0 && c.box < 3; }
+  shaky(lines) { return lines.filter(l => l.cards.some(k => this.isShaky(k))); }
 }
 
 // Which position comes next: reviews first, then new lines, main lines before smaller ones.
@@ -55,6 +56,27 @@ export function pick(prog, lines, last, now, rnd = Math.random) {
   const other = lines.filter(l => l.done !== last);
   if (!other.length) return lines[0] || null;
   return prog.dueLines(other, now)[0] || other.find(l => !prog.learned(l)) || other[Math.floor(rnd() * other.length)];
+}
+
+// Where in a line to start: at the first position that needs work, instead of replaying the whole line every time.
+// last: where you started if this line comes twice in a row. Then it starts somewhere else, also when nothing needs work.
+export function startAt(prog, l, now, { last = null, weak = false, rnd = Math.random } = {}) {
+  const all = l.cards.map((_, i) => i), wrong = weak ? all.filter(i => prog.isShaky(l.cards[i])) : [];
+  const need = wrong.length ? wrong : all.filter(i => prog.learned(l) ? prog.due(l.cards[i], now) : !prog.card(l.cards[i]));
+  if (last == null) return need[0] ?? 0;
+  const other = all.filter(i => i !== last);
+  return need.find(i => i !== last) ?? other[Math.floor(rnd() * other.length)] ?? 0;
+}
+
+/* ---------- which lines of a study you practise ---------- */
+// saved: { lines: [ids], any, weak }. Without lines it's the first main line, and there's always at least one.
+// Older versions saved { off, on }: main lines were in unless listed in off, smaller ones only if listed in on. If both
+// are empty nobody chose anything. This can also come from an imported file, so anything may be missing or wrong.
+export function selection(lines, saved) {
+  const s = saved && typeof saved === 'object' ? saved : {}, listed = x => lines.filter(l => Array.isArray(x) && x.includes(l.id));
+  let l = listed(s.lines);
+  if (!Array.isArray(s.lines)) { const off = listed(s.off), on = listed(s.on); if (off.length || on.length) l = lines.filter(x => x.small ? on.includes(x) : !off.includes(x)); }
+  return { lines: l.length ? l : [lines.find(x => !x.small) || lines[0]], any: s.any === true, weak: s.weak === true };
 }
 
 /* ---------- studies made from the public list of opening names ---------- */

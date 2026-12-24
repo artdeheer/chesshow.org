@@ -55,6 +55,8 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 
 - `core.js`: logic without any page code (lines, spaced repetition, game review). Tested in Node.
 - `state.js`: loaded data, settings and progress.
+- Which lines flashplay practises is saved in `settings.sel[study id]` as `{ lines: [ids], any, weak }`; nothing saved means only the first main line, and there's always at least one. Read it with `sel(st)` and change it with `choose(st, {...})`, never directly. `selection()` in `core.js` also reads the older `{ off, on }` form, which can still come from old visitors and backup files; keep that working.
+- The list of studies and the page of one study share their ticks and options (`options()` and `changed()` in `studies.js`). In the list, a study's lines are drawn only when it's folded out, and a change redraws only that study.
 - `ui.js`: board, address bar and drawing. The comment at the top lists what a page can do.
 - Each page registers itself with `addPage(name, {...})`. `app.js` passes clicks and keys to the page you're on: `data-do="x"` calls `do.x()`, other `data-*` buttons go to `click()`.
 - Text from games, PGNs or Lichess goes through `esc()` before it becomes HTML.

@@ -1,5 +1,5 @@
 // Theme, and moving your progress to another browser.
-import { save, esc, cfg, saveCfg, prog, saveProg, mini, saveMini, myRating, ratingBy, ratingFrom } from './state.js';
+import { save, esc, cfg, saveCfg, prog, saveProg, mini, saveMini, tidyCfg, myRating, ratingBy, ratingFrom } from './state.js';
 import { $, addPage, show, say, messageLine, info } from './ui.js';
 import * as flashplay from './flashplay.js';
 
@@ -24,7 +24,7 @@ const settingsView = () => `<h2>settings</h2>
 async function importFile(f) {
   try {
     const d = JSON.parse(await f.text()); if (!d.progress?.cards || !d.progress?.done) throw 0;
-    prog.s = d.progress; saveProg(); Object.assign(cfg, d.settings); Object.assign(mini, d.minigames); saveMini(); setTheme(cfg.theme || THEMES[0]); flashplay.reset(); say('Progress imported.'); show();
+    prog.s = d.progress; saveProg(); Object.assign(cfg, d.settings); tidyCfg(); Object.assign(mini, d.minigames); saveMini(); setTheme(cfg.theme || THEMES[0]); flashplay.reset(); say('Progress imported.'); show();
   } catch { say('That file isn\'t an export from this site.'); }
 }
 

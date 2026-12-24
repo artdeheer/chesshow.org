@@ -12,8 +12,8 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 
 ## What it does
 
-- **Studies:** every opening has an analysis board with an evaluation bar, a list of lines, and flashplay. "What people play" shows how often each move is played around your rating, from Lichess; it's there in game reviews too.
-- **Flashplay:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. Ticked lines are in; smaller lines and other sensible replies can be added.
+- **Studies:** every opening has an analysis board with an evaluation bar, a list of lines, and flashplay. In the list, the selected line stands beside the opening's name; fold an opening out to select another one. The first main line is selected until you change that. "Further options" is for more than one line, smaller lines, other sensible replies, or only the lines you get wrong. "What people play" shows how often each move is played around your rating, from Lichess; it's there in game reviews too.
+- **Flashplay:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. It practises only the selected lines, and with a single line the next position starts somewhere else in it.
 - **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
 - **Puzzles:** one puzzle at a time from Lichess, or from a small built-in set when Lichess can't be reached. The arrow only appears when you ask for a hint.
 - **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square.

@@ -70,8 +70,9 @@ export const moveList = (c, cls = () => '', look = '') => `<div class="moves ${l
 
 /* ---------- icons ---------- */
 const ICONS = {
+  play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
-  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>', filter: '<path d="M4 7h16M7 12h10M10 17h4"/>', chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', down: '<path d="M6 9l6 6 6-6"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>', filter: '<path d="M4 7h16M7 12h10M10 17h4"/>', chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>',
   bullet: '<path d="M4 9h9c4 0 7 1.5 7 3s-3 3-7 3H4zM8 9v6"/>', blitz: '<path d="M13 3L6 13h5l-1 8 8-11h-6z"/>', rapid: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M10 3h4"/>', daily: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',
 };
 export const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.rapid}</svg>`;
@@ -87,13 +88,18 @@ export const messageLine = cls => `<p id="msg" role="status" class="${cls}"${mes
 /* ---------- drawing the page ---------- */
 let shown = '';
 const attr = x => 'data-' + x.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+// How to find the button that has the focus again after drawing it anew.
+export function focused() {
+  const f = document.activeElement; if (!f?.closest?.('main')) return null;
+  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
+}
 export function show() {
   const { name, id } = here(), p = pages[name], h = location.hash, st = id && study(id);
   document.body.dataset.view = name;
   document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === (a.className === 'sub' ? name : p.tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (p.open?.(st)) return;
   // Redrawing replaces the buttons, so give the focus back to the same one.
-  const f = document.activeElement, same = f?.closest?.('main') && (f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0]);
+  const same = focused();
   const scrolled = ['#panel', '.whole'].map(x => $(x)?.scrollTop || 0);
   $('#top').innerHTML = p.top?.(st) || ''; $('#above').innerHTML = p.above?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
   if (shown === h) ['#panel', '.whole'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });

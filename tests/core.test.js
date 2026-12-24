@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, key, Chess, DAY } from '../js/core.js';
+import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, key, Chess, DAY } from '../js/core.js';
 import { randomLayout, askSquare, PIECE_COUNT } from '../js/blind.js';
 import { parsePgn, fromPgn, chessCom, lichess, puzzle } from '../js/remote.js';
 
@@ -48,6 +48,24 @@ test('positions alternate reviews with new lines and never repeat straight away'
   const p = new Progress(), seen = []; let last = null;
   for (let i = 0; i < 6; i++) { const l = pick(p, rep.lines, last, 0); assert.notEqual(l.done, last); seen.push(l.id); l.cards.forEach(k => p.answer(k, i % 2 === 0, 0)); p.finish(l, 0); last = l.done; }
   assert.deepEqual(seen.slice(0, 2), [rep.lines[0].id, rep.lines[1].id]);
+});
+test('one line again and again: the start changes, and what needs work comes first', () => {
+  const p = new Progress(), l = rep.byId.setup, n = l.cards.length, starts = []; let last = null;
+  assert.equal(startAt(p, l, 0), 0);
+  l.cards.slice(0, 3).forEach(k => p.answer(k, true, 0)); assert.equal(startAt(p, l, 0, { last: 0 }), 3); // on to what you haven't seen
+  l.cards.slice(3).forEach(k => p.answer(k, true, 0)); p.finish(l, 1); // nothing needs work now
+  for (let i = 0; i < 60; i++) { const s = startAt(p, l, 0, { last }); assert.notEqual(s, last); assert.ok(s >= 0 && s < n); starts.push(s); last = s; }
+  assert.equal(new Set(starts).size, n);
+  p.answer(l.cards[4], false, 0); assert.equal(startAt(p, l, 0, { last: 0 }), 4); assert.notEqual(startAt(p, l, 0, { last: 4 }), 4); assert.equal(startAt(p, l, 0, { weak: true }), 4);
+  assert.equal(startAt(p, { cards: ['a'], done: 'a' }, 0, { last: 0 }), 0); assert.equal(startAt(p, { cards: [], done: 'b' }, 0, { last: 0 }), 0);
+});
+test('which lines are selected: the first main one, and what older versions saved', () => {
+  const lines = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'x', small: true }, { id: 'y', small: true }], ids = s => selection(lines, s).lines.map(l => l.id).join('');
+  for (const s of [undefined, null, 'text', 7, [], {}, { off: [], on: [], any: false, weak: false }, { off: 'a', on: null }, { off: ['gone'], on: [] }, { off: ['a', 'b', 'c'], on: [] }, { lines: [] }, { lines: ['gone', null] }, { lines: 'b' }]) assert.equal(ids(s), 'a', JSON.stringify(s));
+  assert.equal(ids({ off: ['a'], on: [] }), 'bc'); assert.equal(ids({ off: [], on: ['y'] }), 'abcy'); assert.equal(ids({ off: ['a', 'b', 'c'], on: ['x'] }), 'x');
+  assert.equal(ids({ lines: ['y', 'b'] }), 'by'); assert.equal(ids({ lines: ['c'], off: ['c'], on: ['x'] }), 'c');
+  assert.deepEqual([selection(lines, { off: [], on: [], any: true, weak: 1 })].map(s => [s.any, s.weak]), [[true, false]]);
+  for (const f of load('openings.json')) { const st = openingStudy(f); assert.deepEqual(selection(st.lines).lines, [st.lines[0]]); assert.ok(!st.lines[0].small); }
 });
 test('opening studies: one line per name, the right colour, and playable moves', () => {
   for (const f of load('openings.json')) {

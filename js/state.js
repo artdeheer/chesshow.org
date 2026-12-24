@@ -1,5 +1,5 @@
 // Data and settings that every page shares. Nothing here draws anything.
-import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, slug, toLichess } from './core.js';
+import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, selection, slug, toLichess } from './core.js';
 import * as remote from './remote.js';
 
 export const { read, save } = remote.store;
@@ -23,21 +23,30 @@ export const studies = [londonStudy,
 export const byId = Object.fromEntries(studies.map(s => [s.id, s]));
 
 export const cfg = { user: '', liUser: '', months: 3, ...read('settings') };
-cfg.sel ??= {}; cfg.side ??= {};
+// Also after importing a file, which may hold anything.
+export const tidyCfg = () => { for (const k of ['sel', 'side']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {}; };
+tidyCfg();
 export const saveCfg = () => save('settings', cfg);
 export const prog = new Progress(read('progress') || {});
 export const saveProg = () => save('progress', prog.s);
 export const mini = read('minigames') || {}; // the best streak in each minigame
 export const saveMini = () => save('minigames', mini);
 
-export function study(id) { // the full study is built the first time you open it
+// The names and moves of the lines are enough for the list. The positions take longer, so they wait until you open the study.
+export const withLines = s => s.lines ? s : Object.assign(s, openingStudy(s.f));
+export function study(id) {
   const s = byId[id]; if (!s) return null;
-  if (!s.lines) { Object.assign(s, openingStudy(s.f)); setSide(s, cfg.side[id] || s.side); }
+  if (!withLines(s).checked && !s.moves) setSide(s, cfg.side[id] || s.side);
   return s;
 }
-// Which lines are in flashplay.
-export const sel = st => cfg.sel[st.id] ??= { off: [], on: [], any: false, weak: false };
-export const isIn = (st, l) => l.small ? sel(st).on.includes(l.id) : !sel(st).off.includes(l.id);
+// What flashplay practises: { lines, any, weak }. Every page reads it with sel() and changes it with choose().
+export const sel = st => selection(st.lines, cfg.sel[st.id]);
+export function choose(st, change) { // the first main line is what you get without saving anything
+  const s = { ...sel(st), ...change }, { lines } = selection(st.lines, { lines: s.lines.map(l => l.id) }), usual = lines.length === 1 && lines[0] === selection(st.lines).lines[0];
+  if (usual && !s.any && !s.weak) delete cfg.sel[st.id];
+  else cfg.sel[st.id] = { ...(usual ? {} : { lines: lines.map(l => l.id) }), any: s.any, weak: s.weak };
+  saveCfg();
+}
 
 /* ---------- games ---------- */
 let book;

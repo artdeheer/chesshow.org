@@ -76,7 +76,7 @@ test.after(async () => { await browser?.close(); server.close(); });
 test('studies: search finds one London, and its page is an analysis board', async () => {
   await open(''); await shot('studies'); await page.fill('#find', 'london system');
   assert.equal((await text('#found')).split('\n').filter(x => x.startsWith('London')).length, 1);
-  await page.locator('#found .item').first().click(); await page.waitForFunction(() => document.querySelector('#eng')?.textContent.startsWith('best'));
+  await page.locator('#found [data-fold]').first().click(); await page.click('[data-analyze]'); await page.waitForFunction(() => document.querySelector('#eng')?.textContent.startsWith('best'));
   assert.match(await page.getAttribute('#eval', 'aria-label'), /equal|ahead/); await shot('study');
   await page.click('[data-step="-999"]'); await square('e2'); await square('e4'); assert.match(await text('#under'), /e4/);
 });
@@ -86,7 +86,8 @@ test('flashplay: a whole line, analyze and back, then Stockfish plays on', async
   await page.click('[data-do=analyze]'); await wait(300); await page.click('[data-do=back]'); await myTurn(); assert.deepEqual(await played(), before);
   while (pos[key((await myTurn()).fen())] && (await played()).length < 19) await play();
   await myTurn(); assert.ok((await played()).length >= 20);
-  await page.click('[data-do=next]'); await myTurn(); assert.notEqual(await text('.nav .soft'), 'The full setup');
+  const deal = async () => { await page.click('[data-do=next]'); await myTurn(); assert.equal(await text('.nav .soft'), 'The full setup'); return (await played()).length; };
+  let last = 0; for (let i = 0; i < 6; i++) { const n = await deal(); assert.notEqual(n, last); last = n; } // the only selected line, each time from another position
   assert.equal(await page.locator('#arrows line').count(), 0); // no arrow until you get it wrong
   await play('h4'); assert.match(await text('.say'), /Not h4\. The move is/); assert.equal(await page.locator('#arrows line').count(), 1);
 });
@@ -95,9 +96,40 @@ test('flashplay as Black, and with the colours swapped', async () => {
   await play('c5'); await myTurn(); assert.equal((await played()).length, 3);
   await page.click('[data-do=lines]'); await page.click('[data-side=w]'); await page.click('[data-do=play]'); await myTurn(); assert.deepEqual(await played(), []);
 });
-test('smaller lines can be added and are remembered', async () => {
-  await open('#study-london-system'); await page.click('#small summary'); await page.check('#allsmall'); await page.reload();
-  assert.match(await text('#small summary'), /\((\d+) of \1 added\)/);
+const row = id => page.locator(`[data-study="${id}"]`), chosen = id => row(id).locator('.chosen').innerText().then(t => t.replace(/\s+/g, ' ').trim()), fold = id => row(id).locator('[data-fold]');
+const saved = () => page.evaluate(() => JSON.parse(localStorage.settings || '{}').sel), old = s => page.evaluate(s => { const c = JSON.parse(localStorage.settings || '{}'); c.sel = s; localStorage.settings = JSON.stringify(c); }, s);
+test('studies: folding out, and flashplay with the selected line', async () => {
+  await old({}); await open('#studies'); await page.reload(); await fold('london-system').waitFor(); assert.ok(await page.locator('.study').count() > 140);
+  assert.equal(await chosen('london-system'), 'The full setup'); assert.equal(await page.locator('.lines').count(), 0); assert.equal(await page.locator('.study b', { hasText: 'London System' }).count(), 1);
+  const heights = await page.locator('.study>button').evaluateAll(l => Math.min(...l.map(b => b.offsetHeight))); assert.ok(heights >= 44);
+  await fold('caro-kann-defense').focus(); await page.keyboard.press('Enter'); assert.equal(await fold('caro-kann-defense').getAttribute('aria-expanded'), 'true'); assert.equal(new URL(page.url()).hash, '#studies');
+  assert.ok(await fold('caro-kann-defense').evaluate(e => e === document.activeElement)); // the keyboard stays where it was
+  const line = row('caro-kann-defense').locator('[data-only]').nth(2), name = await line.innerText(), first = await chosen('caro-kann-defense'); assert.notEqual(name, first);
+  assert.equal(await row('caro-kann-defense').locator('[aria-pressed=true]').count(), 1); await line.click(); assert.equal(await chosen('caro-kann-defense'), name);
+  assert.equal(await row('caro-kann-defense').locator('[aria-pressed=true]').innerText(), name); await fold('caro-kann-defense').scrollIntoViewIfNeeded(); await shot('studies-open');
+  await fold('caro-kann-defense').click(); assert.equal(await page.locator('.lines').count(), 0); assert.equal(await chosen('caro-kann-defense'), name); assert.equal((await saved())['caro-kann-defense'].lines.length, 1);
+  await row('caro-kann-defense').locator('[data-flash]').click(); await myTurn(); assert.equal(await text('.nav .soft'), name); await page.click('[data-do=next]'); await myTurn(); assert.equal(await text('.nav .soft'), name);
+  await page.click('[data-do=lines]'); await page.locator('#eng').waitFor(); assert.equal(await page.locator('#panel [data-in]:checked').count(), 1); assert.equal(await text('#panel [data-line][aria-current]'), name); // the page of the study agrees
+});
+test('studies: further options, several lines, the same on the page of the study', async () => {
+  await old({}); await open('#studies'); await page.reload(); await fold('london-system').click(); const l = row('london-system'); await l.locator('[data-options]').click(); await shot('studies-options');
+  assert.equal(await l.locator('[data-in]:checked').count(), 1); await l.locator('[data-in=setup]').click(); assert.ok(await l.locator('[data-in=setup]').isChecked()); assert.equal(await chosen('london-system'), 'The full setup'); // the last one stays
+  await l.locator('[data-in=h-file]').check(); await l.locator('[data-in=dutch]').check(); await l.locator('[data-opt=any]').check(); assert.equal(await chosen('london-system'), 'The full setup +2');
+  await fold('london-system').scrollIntoViewIfNeeded(); await shot('studies-several'); await l.locator('[data-options]').click(); assert.equal(await l.locator('[aria-pressed=true]').count(), 3); await l.locator('[data-options]').click();
+  await l.locator('[data-analyze]').click(); await page.locator('#eng').waitFor(); assert.equal(await page.locator('[data-in]:checked').count(), 3); assert.ok(await page.locator('[data-opt=any]').isChecked());
+  await page.click('[data-small] summary'); await page.check('[data-all=small]'); await page.check('[data-all=main]'); await page.reload(); assert.match(await text('[data-small] summary'), /\((\d+) of \1 added\)/);
+  await page.uncheck('[data-all=main]'); await page.click('[data-small] summary'); await page.uncheck('[data-all=small]'); await page.uncheck('[data-opt=any]'); assert.deepEqual(await saved(), {}); // back to the first line, nothing saved
+});
+test('studies: what older versions saved still works', async () => {
+  const progress = await page.evaluate(() => localStorage.progress); assert.ok(progress.length > 50);
+  await old({ 'london-system': { off: ['setup'], on: [], any: true, weak: false }, 'caro-kann-defense': { off: [], on: [], any: false, weak: false }, 'sicilian-defense': 5, 'french-defense': { lines: ['gone'] } });
+  await open('#studies'); await page.reload(); await fold('london-system').waitFor(); assert.match(await chosen('london-system'), /^Black develops quietly \+2\d$/);
+  for (const s of ['caro-kann-defense', 'sicilian-defense', 'french-defense']) assert.match(await chosen(s), /^[^+]+$/);
+  await old([1]); await page.reload(); await fold('london-system').waitFor(); assert.equal(await chosen('london-system'), 'The full setup');
+  const file = sel => ({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ progress: JSON.parse(progress), settings: { sel, side: null } })) });
+  await open('#settings'); await page.setInputFiles('#file', file(null)); await page.locator('#msg', { hasText: 'imported' }).waitFor(); await open('#studies'); await row('sicilian-defense').locator('[data-flash]').click(); await myTurn();
+  await open('#settings'); await page.setInputFiles('#file', file({ 'london-system': { off: [], on: ['r-d4-c6'] } })); await page.locator('#msg', { hasText: 'imported' }).waitFor(); await open('#studies'); assert.match(await chosen('london-system'), /^The full setup \+\d+$/);
+  assert.deepEqual(await page.evaluate(() => Object.keys(JSON.parse(localStorage.progress).done)), Object.keys(JSON.parse(progress).done)); await old({}); await page.reload();
 });
 test('games: import, search, filter and removing', async () => {
   await open('#games'); await page.click('#panel [data-go]'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
@@ -192,6 +224,10 @@ test('minigames: blind guessing', async () => {
 test('nothing sticks out on a phone, and no script errors', async () => {
   await page.setViewportSize({ width: 390, height: 780 });
   for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'settings', 'minigames', 'minigame-blind']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
+  await open('#studies'); await page.fill('#find', 'king'); await fold('kings-indian-defense').or(page.locator('[data-fold]').first()).first().click(); await page.locator('[data-options]').first().click(); await page.locator('[data-in]').nth(1).check(); await page.locator('[data-small] summary').first().click();
+  await shot('phone-studies-options'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await page.fill('#find', ''); await fold('london-system').click(); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await fold('london-system').scrollIntoViewIfNeeded(); await shot('phone-studies-light');
+  await page.setViewportSize({ width: 1280, height: 820 }); await shot('studies-light'); await page.setViewportSize({ width: 390, height: 780 }); await open('#minigame-blind');
   await page.click('[data-do=look]'); await shot('phone-blind-look'); await page.locator('#ask').waitFor({ timeout: 8000 }); await shot('phone-blind-ask'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await page.click('[data-piece=none]'); await shot('phone-blind-done');
   assert.deepEqual(errors, []);

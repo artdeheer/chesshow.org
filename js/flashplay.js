@@ -1,7 +1,7 @@
 // Flashplay: you find the moves, the site plays the other side.
-import { key, judge, pick } from './core.js';
+import { key, judge, pick, startAt } from './core.js';
 import * as engine from './engine.js';
-import { esc, sel, isIn, prog, saveProg } from './state.js';
+import { esc, sel, prog, saveProg } from './state.js';
 import { addPage, here, go, show, draw, at, board, arrowOf } from './ui.js';
 import { openAnalysis, openLines } from './studies.js';
 
@@ -11,17 +11,14 @@ let Q = null;
 export const reset = () => { clearTimeout(Q?.timer); Q = null; };
 export const start = id => { reset(); go('#play-' + id); };
 const card = (san, fen, st = Q.st) => st.checked ? key(fen) : key(fen) + '|' + san;
-export function deal(st, line, from) {
+function deal(st) {
   engine.stop(); clearTimeout(Q?.timer);
-  const now = Date.now(), last = Q?.st === st ? Q.line?.done : null;
-  let pool = st.lines.filter(l => isIn(st, l)); if (sel(st).weak) pool = prog.shaky(pool);
-  const l = line || pick(prog, pool, last, now);
+  const now = Date.now(), last = Q?.st === st ? Q : null, { lines, weak } = sel(st);
+  const l = pick(prog, weak ? prog.shaky(lines) : lines, last?.line?.done, now);
   if (!l) { Q = { st, line: null, moves: [], ply: 0 }; return go('#play-' + st.id); }
-  // Start at the first position that needs work instead of replaying the whole opening every time.
-  let i = from ?? l.cards.findIndex(k => prog.learned(l) ? prog.due(k, now) : !prog.card(k)); if (i < 0) i = 0;
-  if (sel(st).weak && from == null) { const w = l.cards.findIndex(k => { const c = prog.card(k); return c && c.miss && c.box < 3; }); if (w >= 0) i = w; }
+  const i = startAt(prog, l, now, { weak, last: last?.line === l ? last.i : null });
   const start = l.cards.length ? i * 2 + (st.side === 'w' ? 0 : 1) : l.m.length;
-  Q = { st, line: l, moves: l.m.slice(0, start), ply: Math.min(start, l.m.length), book: l.cards.length > 0, wrong: new Set(), tries: 0, wait: false, over: false, said: '', note: '', best: null };
+  Q = { st, line: l, i, moves: l.m.slice(0, start), ply: Math.min(start, l.m.length), book: l.cards.length > 0, wrong: new Set(), tries: 0, wait: false, over: false, said: '', note: '', best: null };
   if (!Q.book) resume();
   go('#play-' + st.id);
 }
@@ -84,7 +81,7 @@ function resume() { // after the analysis board, or when a card starts outside a
   if (mine) { if (!Q.book) think(); } else if (Q.book) later(bookReply, 400); else computer();
 }
 function playPanel() {
-  if (!Q.line) return `<p>${sel(Q.st).weak ? 'No lines you get wrong right now.' : 'No lines are ticked for this study.'}</p><button data-do="lines">choose lines</button>`;
+  if (!Q.line) return `<p>No lines you get wrong right now.</p><button data-do="lines">choose lines</button>`;
   const mine = !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
   const text = Q.said || Q.note || (Q.over ? 'End of this position.' : mine ? 'Your move.' : '');
   return `<div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
