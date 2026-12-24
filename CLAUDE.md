@@ -21,6 +21,7 @@ The owner chose these two. Use them as they are; don't draw, generate or pick an
 | Favicon and app icons, anything smaller than 48px | `img/favicon.svg` | The same knight as a plain silhouette, no mane (design H5) |
 
 - **The logo in the site is the accent colour**, in every theme, through `--logo` in `theme.css`. No gradient, shadow or outline. The favicon is black or white.
+- Browsers hold on to an old favicon: after changing it, raise the number behind `favicon.svg?v=` in `index.html`.
 - `logo.svg` uses `currentColor`, so put the SVG inline in the HTML and set its `color` in CSS, through a name in `theme.css`. In an `<img>` it is always black. `favicon.svg` switches between black and white by itself.
 - Don't redraw, stretch, rotate, mirror or crop them, and don't add a base under the knight. The tail and its dot are part of the logo. Keep some empty space around it.
 - For another format or size (PNG, `.ico`, apple-touch-icon), export it from these SVGs.
