@@ -2,7 +2,7 @@
    style.css only arranges things and refers to these names. No other file contains colours or fonts.
 
    A theme is one :root[data-theme=...] block. To add one, copy a block, give it a name, and add that name
-   to THEMES in js/settings.js. The current colours follow Monkeytype's "serika" themes. */
+   to THEMES in js/settings.js. The colours follow Monkeytype's "serika" themes, the shapes are like chess.com's. */
 @import url('https://fonts.googleapis.com/css2?family=Lexend+Deca&family=Roboto+Mono:wght@400;500&display=swap');
 
 :root {
@@ -11,15 +11,23 @@
   --font-title: 'Lexend Deca', sans-serif;
   --size: 16px;
   --size-small: 14px;
-  --size-title: 32px;
-  --size-number: 30px;
+  --size-tiny: 12px;     /* board letters, marks */
+  --size-big: 20px;      /* small titles, flashplay moves, arrow buttons */
+  --size-title: 24px;
+  --size-number: 22px;
+  --weight-title: 400;
+  --weight-strong: 500;  /* buttons, names */
 
   /* shape and space */
   --radius: 8px;
-  --radius-board: 6px;
+  --radius-board: 4px;
+  --edge: inset 0 -3px 0 #0004;  /* the darker bottom edge of buttons; none makes them flat */
+  --shadow: 0 6px 24px #0008;    /* under the filter */
+  --shadow-mark: 0 1px 3px #0006;
   --gap: 24px;          /* between parts of a page */
-  --gap-big: 32px;      /* between sections */
-  --page: 1120px;       /* widest page */
+  --gap-big: 20px;      /* between sections */
+  --bar: 72px;          /* height of the top bar */
+  --page: 1320px;       /* widest page */
   --page-text: 720px;   /* widest list or form */
 
   /* the board: the same in every theme unless a theme changes it */
@@ -33,10 +41,17 @@
   --side-white: #f1f0ea;
   --side-draw: #8b8d91;
   --side-black: #1d1e20;
+
+  /* results of games */
+  --won: #558529;
+  --lost: #cf4350;
+  --draw: #84868b;
+  --on-result: #ffffff;
 }
 
 :root, :root[data-theme=dark] {
   color-scheme: dark;
+  --logo: var(--accent);
   --bg: #323437;
   --bg-alt: #2c2e31;     /* buttons, fields, hovered rows */
   --text: #d1d0c5;

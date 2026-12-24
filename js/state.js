@@ -22,7 +22,7 @@ export const studies = [londonStudy,
   ...names.filter(f => !f.t.startsWith('London System')).map(f => ({ id: slug(f.t), t: f.t, f, n: f.v.length }))].sort((a, b) => b.n - a.n);
 export const byId = Object.fromEntries(studies.map(s => [s.id, s]));
 
-export const cfg = { user: '', liUser: '', rating: 1500, months: 3, ...read('settings') };
+export const cfg = { user: '', liUser: '', months: 3, ...read('settings') };
 cfg.sel ??= {}; cfg.side ??= {};
 export const saveCfg = () => save('settings', cfg);
 export const prog = new Progress(read('progress') || {});
@@ -44,3 +44,8 @@ export const db = { games: (read('games') || []).filter(g => g.side), reviews: r
 export function setGames(list) { db.games = list; save('games', list.length ? list : null); refreshReport(); }
 export function refreshReport() { db.report = db.games.length ? analyse(rep, db.games) : null; }
 refreshReport();
+// Your rating, for the Lichess statistics: from your newest Lichess game, else your newest chess.com game.
+export function myRating() {
+  const last = site => db.games.filter(g => g.mine && String(g.url).startsWith(site)).sort((a, b) => b.t - a.t)[0]?.mine;
+  return last('https://lichess.org/') || last('https://www.chess.com/') || 1500;
+}

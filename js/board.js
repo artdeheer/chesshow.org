@@ -8,8 +8,8 @@ export class Board {
     this.el = el; this.onMove = onMove; this.flipped = false;
     this.chess = null; this.movable = false; this.sel = null; this.arrows = []; this.last = null;
     this.pieces = new Map();
-    el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>';
-    [this.sqEl, this.pcEl, this.arEl] = el.children;
+    el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><span id="badge" aria-hidden="true"></span>';
+    [this.sqEl, this.pcEl, this.arEl, this.bdEl] = el.children;
     this.drawSquares();
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
@@ -35,7 +35,8 @@ export class Board {
     this.sqEl.innerHTML = h;
   }
   sq(s) { return this.sqEl.querySelector(`[data-sq="${s}"]`); }
-  set(chess, { last = null, arrows = [], movable = false } = {}) {
+  set(chess, { last = null, arrows = [], movable = false, badge = null } = {}) {
+    this.badge = badge;
     this.chess = chess; this.last = last; this.arrows = arrows; this.movable = movable; this.sel = null;
     const want = new Map();
     for (const row of chess.board()) for (const p of row) if (p) want.set(p.square, p.color + p.type);
@@ -68,6 +69,8 @@ export class Board {
       this.sq(this.sel).classList.add('sel');
       for (const m of this.chess.moves({ square: this.sel, verbose: true })) this.sq(m.to).classList.add(this.chess.get(m.to) ? 'cap' : 'dot');
     }
+    const b = this.badge; this.bdEl.hidden = !b;
+    if (b) { const [x, y] = this.xy(b.sq); this.bdEl.className = b.cls; this.bdEl.textContent = b.text; this.bdEl.style.left = Math.min(x + 1, 7.8) * 12.5 + '%'; this.bdEl.style.top = Math.max(y, .2) * 12.5 + '%'; }
     this.arEl.innerHTML = this.arrows.map(a => {
       const [x1, y1] = this.xy(a.from).map(v => v + .5), [x2, y2] = this.xy(a.to).map(v => v + .5);
       const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;

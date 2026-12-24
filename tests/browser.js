@@ -37,14 +37,14 @@ const GAMES = [['1. d4 d5 2. Bf4 Nf6 3. e3 Nh5 4. Bg3 Nxg3', '0-1', 'Tester', 'F
   ['1. e4 c5 2. Nf3', '1/2-1/2', 'Foe3', 'Tester'], ['1. e4 e5', '*', 'Tester', 'Foe4'], ['', '0-1', 'Tester', 'Foe5']];
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
-let browser, page, base; const errors = [];
+let browser, page, base, asked = 0; const errors = [];
 const wait = ms => page.waitForTimeout(ms), text = s => page.locator(s).innerText();
 const shot = async n => { if (process.env.SHOTS) { await mkdir(process.env.SHOTS, { recursive: true }); await wait(250); await page.screenshot({ path: join(process.env.SHOTS, n + '.png') }); } };
 const played = () => page.locator('.words span:not(.caret)').allInnerTexts();
 const square = async s => { const b = await page.locator(`[data-sq=${s}]`).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 const myTurn = async () => { await page.locator('[data-do=hint],[data-do=takeback]').first().waitFor({ timeout: 15000 }); const g = new Chess(); (await played()).forEach(m => g.move(m)); return g; };
 const play = async san => { const g = await myTurn(), m = g.move(san || pos[key(g.fen())].m); await square(m.from); await square(m.to); };
-const open = async hash => { await page.goto(base + hash, { waitUntil: 'domcontentloaded' }); await page.locator('#panel > *').first().waitFor(); };
+const open = async hash => { await page.goto(base + hash, { waitUntil: 'domcontentloaded' }); await page.locator('#panel > :not([hidden])').first().waitFor(); };
 
 test.before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://localhost:${server.address().port}/`;
@@ -61,7 +61,7 @@ test.before(async () => {
     if (u.includes('lichess.org/oauth')) { const q = new URL(u).searchParams; return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(q.get('redirect_uri') + '?code=abc&state=' + q.get('state'))})</script>` }); }
     if (u.includes('/api/token')) return send({ access_token: 'x' });
     if (u.includes('/api/account')) return send({ username: 'LiTester' });
-    if (u.includes('explorer.')) return send({ white: 60, draws: 10, black: 30, moves: [{ san: 'd5', white: 30, draws: 5, black: 15 }] });
+    if (u.includes('explorer.')) { asked++; return send({ white: 6000, draws: 1000, black: 3000, moves: new Chess(new URL(u).searchParams.get('fen')).moves().slice(0, 10).map((san, i) => ({ san, white: 300 * (i + 1), draws: 50, black: 150 })) }); }
     return r.abort();
   });
   page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
@@ -94,36 +94,42 @@ test('smaller lines can be added and are remembered', async () => {
   await open('#study-london-system'); await page.click('#small summary'); await page.check('#allsmall'); await page.reload();
   assert.match(await text('#small summary'), /\((\d+) of \1 added\)/);
 });
-test('games: import, openings, and removing', async () => {
-  await open('#games'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
+test('games: import, search, filter and removing', async () => {
+  await open('#games'); await page.click('#panel [data-go]'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
+  const row = name => page.locator('[data-game]', { hasText: name }), result = l => l.locator('.res').getAttribute('aria-label');
   assert.equal(await page.locator('[data-game]').count(), 4); // not the aborted one, the one without moves, or the one from years ago
-  assert.match(await text('#games'), /Foe3 \(1500\)\s+black, draw/); assert.match(await text('#games'), /Foe2 \(1500\)\s+black, lost/); assert.match(await text('#games'), /Foe \(1510\)\s+white, won/);
+  assert.equal(await result(row('Foe3')), 'draw'); assert.equal(await result(row('Foe2')), 'lost'); assert.match(await row('Foe2').innerText(), /Foe2\s+\(1500\)\s+you\s+\(1510\)/); assert.doesNotMatch(await text('#games'), /\b(won|lost)\b/);
   await shot('games');
-  assert.match(await text('#openings'), /London System\s+2 games, 50% won/); await page.click('[data-colour=b]'); assert.doesNotMatch(await text('#openings'), /London System\s/); assert.match(await text('#openings'), /Sicilian Defense\s+1 game, 0% won/);
-  await page.click('[data-colour=""]'); await page.click('[data-by=win]'); assert.match(await page.locator('#openings li').first().innerText(), /London/);
-  await page.click('#again summary'); assert.ok(await page.locator('#paste').isVisible()); await shot('games-import');
-  await page.fill('#u1', ''); await page.fill('#u2', 'LiTester'); await page.click('#run'); await page.waitForFunction(() => document.querySelectorAll('[data-game]').length === 7);
-  assert.match(await text('#games'), /Stockfish level 3\s+white, lost/); assert.match(await text('#games'), /LiFoe \(1600\)\s+black, draw/);
-  await page.click('[data-do=forget]'); assert.match(await text('#panel'), /removes all 7 games/); await shot('games-remove'); await page.click('[data-do=keep]'); assert.equal(await page.locator('[data-game]').count(), 7);
-  await page.click('[data-do=forget]'); await page.click('[data-do=forget]'); assert.equal(await page.locator('[data-game]').count(), 0);
-  await page.fill('#u1', 'Tester'); await page.fill('#u2', ''); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
+  await page.click('[data-do=findGame]'); await page.fill('#fg', 'foe3'); assert.equal(await page.locator('[data-game]').count(), 1); await page.fill('#fg', 'italian'); assert.match(await text('#gl'), /Foe2/); await page.click('[data-do=findGame]'); assert.equal(await page.locator('[data-game]').count(), 4);
+  assert.match(await text('#openings'), /London System\s+2 games\s+50%/); await page.click('[data-do=filter]'); await shot('games-filter'); await page.click('[data-colour=b]'); assert.doesNotMatch(await text('#ol'), /London System/); assert.match(await text('#ol'), /Sicilian Defense\s+1 game\s+0%/);
+  await page.click('[data-colour=""]'); await page.click('[data-by=win]'); assert.match(await page.locator('#ol li').first().innerText(), /London/); await page.locator('#openings h3').click(); assert.equal(await page.locator('.pop').count(), 0);
+  await page.click('[data-do=findOpening]'); await page.fill('#fo', 'sicil'); assert.equal(await page.locator('#ol li').count(), 1); await page.click('[data-do=findOpening]');
+  await page.click('nav .sub'); await shot('import'); await page.fill('#u1', ''); await page.fill('#u2', 'LiTester'); await page.click('#run'); await page.waitForFunction(() => document.querySelectorAll('[data-game]').length === 7);
+  assert.equal(await result(row('Stockfish level 3')), 'lost');
+  await page.click('nav .sub'); await page.click('[data-do=forget]'); assert.match(await text('#panel'), /removes all 7 games/); await page.click('[data-do=keep]'); await page.click('[data-do=forget]'); await page.click('[data-do=forget]');
+  await page.fill('#u1', 'Tester'); await page.fill('#u2', ''); await page.click('#run'); await page.locator('[data-game]').first().waitFor(); assert.equal(await page.locator('[data-game]').count(), 4);
 });
-test('games: review, with arrows and kinds of moves', async () => {
-  await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); await page.locator('#graph').waitFor({ timeout: 60000 });
-  await page.click('[data-do=mistake]'); assert.match(await text('.say'), /inaccuracy|mistake|miss|blunder/); assert.equal(await page.locator('#arrows .k').count(), 2); assert.equal(await page.locator('#arrows .best').count(), 1); await shot('review');
+test('games: review, with key moments, arrows and kinds of moves', async () => {
+  await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); await page.locator('[data-do=moment]').waitFor({ timeout: 60000 });
+  await page.click('[data-do=moment]'); assert.match(await text('.say'), /brilliant|great|mistake|miss|blunder/); assert.ok(await page.locator('#badge').isVisible()); await shot('review');
+  assert.match(await text('#above'), /Foe2\s+\(1500\)/); assert.match(await text('#under'), /you\s+\(1510\)/);
   await page.click('[data-ply="1"]'); assert.ok(await page.locator('#arrows .k').count() >= 1);
-  assert.ok(!await page.getByText('inaccuracy', { exact: true }).isVisible()); await page.click('#kinds summary'); await page.click('[data-step="1"]'); assert.ok(await page.getByText('inaccuracy', { exact: true }).isVisible()); await shot('review-kinds');
-  await page.click('[data-do=explore]'); await page.click('[data-do=back]'); await page.locator('#graph').waitFor();
+  assert.equal(await page.getByText('inaccuracy', { exact: true }).count(), 0); await page.click('[data-do=kinds]'); await page.click('[data-step="1"]'); assert.ok(await page.getByText('inaccuracy', { exact: true }).isVisible());
+  await square('a2'); await square('a3'); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#graph').waitFor();
   await page.click('nav a[href="#games"]'); await page.click('#openings summary'); await page.locator('[data-theirs]').first().click(); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#games').waitFor();
 });
 test('Lichess login, statistics and settings', async () => {
-  await open('#games'); await page.click('#again summary'); await page.click('[data-do=login]'); await page.locator('[data-do=logout]').waitFor({ state: 'attached' });
-  await open('#study-london-system'); await page.click('#more summary'); await page.locator('.ex').first().waitFor();
-  await open('#settings'); await page.click('[data-theme-set=light]'); await page.reload(); await page.locator('#rt').waitFor(); assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light'); await shot('settings-light');
+  await open('#import'); await page.click('[data-do=login]'); await page.locator('[data-do=logout]').waitFor({ state: 'attached' });
+  await open('#study-london-system'); await wait(400); assert.equal(asked, 0); assert.equal(await page.locator('#people').count(), 0); // closed: nothing is asked
+  const first = () => page.locator('.ex b').first(); await page.click('[data-do=people]'); await first().waitFor(); assert.equal(await page.locator('.ex').count(), 8); assert.match(await text('#people'), /Lichess games around 1510, 10,000 games/); await shot('study-people');
+  const was = await text('#people'), n = asked; for (let i = 0; i < 3; i++) await page.click('[data-step="-1"]'); await first().waitFor(); assert.notEqual(await text('#people'), was); assert.equal(asked, n + 1); // only where you stop
+  const san = await first().innerText(); await first().click(); assert.ok((await text('.moves')).trim().endsWith(san));
+  await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); /* still open */ await first().waitFor(); await shot('review-people'); await first().click(); await page.locator('[data-do=back]').waitFor();
+  await open('#settings'); await page.click('[data-theme-set=light]'); await page.reload(); await page.locator('[data-theme-set]').first().waitFor(); assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light'); await shot('settings-light');
   await page.click('[data-theme-set=dark]');
 });
 test('nothing sticks out on a phone, and no script errors', async () => {
   await page.setViewportSize({ width: 390, height: 780 });
-  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'settings']) { await open('#' + h); await wait(300); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
+  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'settings']) { await open('#' + h); await wait(300); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
   assert.deepEqual(errors, []);
 });

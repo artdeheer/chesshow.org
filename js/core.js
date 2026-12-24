@@ -135,6 +135,9 @@ export const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(
 // The kinds of moves, from best to worst.
 export const KINDS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 export const isBad = kind => KINDS.indexOf(kind) > 5;
+export const isKey = kind => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(kind); // the moments worth looking at
+// A rough guess at the rating someone played like, from the centipawns lost per move. Too few moves say nothing.
+export const playedLike = l => l.length < 10 ? null : Math.max(100, Math.round(3100 * Math.exp(-0.01 * l.reduce((t, x) => t + x.cp, 0) / l.length) / 50) * 50);
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 // What the side to move wins by capturing on a square, if both sides keep taking back with their cheapest piece.
@@ -169,9 +172,10 @@ export function review(evals, moves, book = 0) {
       if (after >= 45 && other < 90 && sacrifice(m)) kind = 'brilliant';
       else if (kind === 'best' && before >= 40 && before - other >= 15 && !tookBack && !new Chess(m.before).inCheck()) kind = 'great'; // the only good move, and not a forced one
     }
-    out.push({ m, san, best, loss, acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)), kind });
+    const cap = v => Math.max(-1000, Math.min(1000, v)) * (i % 2 ? -1 : 1);
+    out.push({ m, san, best, loss, cp: san === best ? 0 : Math.max(0, cap(cp) - cap(evals[i + 1][0])), acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)), kind });
   });
-  const side = s => { const l = out.filter((_, i) => i % 2 === s); return { acc: l.length ? l.reduce((t, x) => t + x.acc, 0) / l.length : null, ...Object.fromEntries(KINDS.map(k => [k, l.filter(x => x.kind === k).length])) }; };
+  const side = s => { const l = out.filter((_, i) => i % 2 === s); return { like: playedLike(l), acc: l.length ? l.reduce((t, x) => t + x.acc, 0) / l.length : null, ...Object.fromEntries(KINDS.map(k => [k, l.filter(x => x.kind === k).length])) }; };
   return { moves: out, w: side(0), b: side(1) };
 }
 

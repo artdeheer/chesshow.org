@@ -1,33 +1,56 @@
 // Importing games, the list of games, and the Stockfish review of one game.
-import { Chess, review, winPct, numbered, isBad, openingStats } from './core.js';
+import { Chess, review, winPct, numbered, isBad, isKey, openingStats } from './core.js';
 import * as remote from './remote.js';
 import * as engine from './engine.js';
 import { esc, many, LONDON, cfg, saveCfg, save, db, setGames, opening } from './state.js';
-import { $, addPage, here, go, show, step, at, arrowOf, setEval, navRow, moveList, say, messageLine } from './ui.js';
+import { $, addPage, here, go, show, step, at, arrowOf, setEval, moveList, say, messageLine, board, icon, iconButton } from './ui.js';
 import { openAnalysis } from './studies.js';
+import { peopleOpen, peopleButton, peopleBox, togglePeople, loadPeople } from './people.js';
 
-/* ---------- list and import ---------- */
-let shownGames = 10, shownOpenings = 10, side = '', by = 'n', sure = false;
-const resultOf = g => g.score === 1 ? 'won' : g.score === 0 ? 'lost' : g.score === .5 ? 'draw' : 'unfinished';
+/* ---------- list ---------- */
+let shownGames = 12, shownOpenings = 12, side = '', by = 'n', sure = false;
+let findGame = null, findOpening = null, filterOpen = false; // null: that search field is closed
+const RESULTS = { 1: ['won', '+'], 0: ['lost', '−'], .5: ['draw', '='] };
+const resultOf = g => RESULTS[g.score]?.[0] || 'unfinished';
+const resultIcon = g => `<span class="res ${resultOf(g)}" role="img" aria-label="${resultOf(g)}" title="${resultOf(g)}">${RESULTS[g.score]?.[1] || '…'}</span>`;
 const date = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const player = (name, elo) => `<span class="name" title="${esc(name)}">${esc(name)}</span>${elo ? ` <small>(${esc(elo)})</small>` : ''}`;
+const has = (q, ...texts) => texts.some(t => String(t || '').toLowerCase().includes(q.trim().toLowerCase()));
+const searchField = (id, v, label) => v == null ? '' : `<input id="${id}" type="search" autocomplete="off" aria-label="${label}" placeholder="${label}" value="${esc(v)}">`;
+
+function gameRows() {
+  const hits = db.games.map((g, i) => [g, i]).filter(([g]) => !findGame || has(findGame, g.opp, g.op, date(g.t), resultOf(g), g.speed));
+  if (!hits.length) return '<p class="soft">No games found.</p>';
+  return `<ul>${hits.slice(0, shownGames).map(([g, i]) => {
+    const two = [player('you', g.mine), player(g.opp, g.elo)]; if (g.side === 'b') two.reverse(); // White on top, as on chess.com
+    return `<li><button class="game" data-game="${i}"><span class="speed" title="${esc(g.speed || '')}">${icon(g.speed)}</span><span class="two-players"><span class="pl w">${two[0]}</span><span class="pl b">${two[1]}</span></span><span class="what"><span>${esc(g.op || '')}</span><small>${date(g.t)}</small></span>${resultIcon(g)}</button></li>`;
+  }).join('')}</ul>${hits.length > shownGames ? '<button class="bare" data-do="more">show more</button>' : ''}`;
+}
+function openingRows() {
+  const hits = openingStats(db.games, side, by).filter(o => !findOpening || has(findOpening, o.name));
+  if (!hits.length) return '<p class="soft">No openings found.</p>';
+  return `<ul>${hits.slice(0, shownOpenings).map(o => `<li><p class="op">${esc(o.name)}<span>${many(o.n, 'game')}</span><b>${o.win}%</b></p></li>`).join('')}</ul>${hits.length > shownOpenings ? '<button class="bare" data-do="moreOpenings">show more</button>' : ''}`;
+}
 const pick = (label, name, now, options) => `<div class="pick" role="group" aria-label="${label}">${options.map(([v, t]) => `<button data-${name}="${v}" aria-pressed="${now === v}">${t}</button>`).join('')}</div>`;
-function openingsPart() {
-  const list = openingStats(db.games, side, by), theirs = db.report?.theirs || [];
-  return `<div id="openings"><h3>openings you played</h3><div class="row">${pick('your colour', 'colour', side, [['', 'all'], ['w', 'white'], ['b', 'black']])}${pick('order', 'by', by, [['n', 'most played'], ['win', 'win %']])}</div>
-  <ul class="long">${list.slice(0, shownOpenings).map(o => `<li><p class="item">${esc(o.name)}<span>${many(o.n, 'game')}, ${o.win}% won</span></p></li>`).join('')}</ul>${list.length > shownOpenings ? '<button class="bare" data-do="moreOpenings">show more</button>' : ''}
+function gamesView() {
+  const n = db.games.length, theirs = db.report?.theirs || [];
+  if (!n) return `<h2>games</h2>${messageLine('err')}<p class="soft">Import your games to analyze them here.</p><button class="go fit" data-go="#import">import games</button>`;
+  return `${messageLine('err')}<div id="games" class="card"><div class="head"><h2>games</h2>${iconButton('search', 'findGame', 'search games', findGame != null)}</div>${searchField('fg', findGame, 'opponent, opening or result')}<div id="gl">${gameRows()}</div></div>
+  <div id="openings"><div class="head"><h3>openings you played</h3>${iconButton('search', 'findOpening', 'search openings', findOpening != null)}<div class="menu">${iconButton('filter', 'filter', 'filter and sort', filterOpen)}${filterOpen ? `<div class="pop">${pick('your colour', 'colour', side, [['', 'both colours'], ['w', 'white'], ['b', 'black']])}${pick('order', 'by', by, [['n', 'most played'], ['win', 'win %']])}</div>` : ''}</div></div>${searchField('fo', findOpening, 'search openings')}<div id="ol">${openingRows()}</div>
   ${theirs.length ? `<details><summary>replies the London study doesn't have</summary><ul>${theirs.slice(0, 8).map((x, i) => `<li class="long"><button class="item" data-theirs="${i}">Black played ${esc(x.san)}<span>after ${esc(numbered(x.moves.slice(-3), Math.max(0, x.moves.length - 3)))} in ${many(x.n, 'game')}, ${Math.round(x.pts / x.n * 100)}% score</span></button></li>`).join('')}</ul></details>` : ''}</div>`;
 }
-function gamesView() {
-  const a = remote.auth(), games = db.games;
-  const form = `<form id="imp"><div class="two"><label>chess.com username<input id="u1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.user)}"></label><label>lichess username<input id="u2" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.liUser)}"></label></div>
+// A click anywhere else closes the filter.
+addEventListener('click', e => { if (filterOpen && !e.target.closest('.menu')) { filterOpen = false; if (here().name === 'games' && e.target.isConnected && !e.target.closest('button,a,input')) show(); } });
+
+/* ---------- import ---------- */
+function importView() {
+  const a = remote.auth(), n = db.games.length;
+  return `<h2>import games</h2>${messageLine('err')}
+  <form id="imp"><div class="two"><label>chess.com username<input id="u1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.user)}"></label><label>lichess username<input id="u2" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.liUser)}"></label></div>
     <label>period<select id="mo">${[[1, 'last month'], [3, 'last 3 months'], [6, 'last 6 months'], [12, 'last 12 months']].map(([v, t]) => `<option value="${v}"${v === cfg.months ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     <div class="row"><button class="go" id="run">import games</button>${a ? `<button type="button" class="bare" data-do="logout">log out ${esc(a.name)}</button>` : '<button type="button" class="bare" data-do="login">log in with lichess</button>'}</div></form>
-    <details id="paste"><summary>paste a PGN</summary><label>one or more games<textarea id="pgn" rows="6"></textarea></label><label>your name in those games<input id="pu" value="${esc(cfg.user)}"></label><button data-do="pgn">add</button></details>`;
-  if (!games.length) return `<h2>import your games</h2>${messageLine('err')}<div>${form}</div>`;
-  return `<h2>games</h2>${messageLine('err')}<details id="again"><summary class="go">import more games</summary>${form}</details>
-  <div id="games"><h3>pick a game to analyze</h3><ul>${games.slice(0, shownGames).map((g, i) => `<li><button class="item" data-game="${i}">${esc(g.opp)}${g.elo ? ` (${esc(g.elo)})` : ''}<span>${g.side === 'w' ? 'white' : 'black'}, ${resultOf(g)}, ${date(g.t)}</span></button></li>`).join('')}</ul>${games.length > shownGames ? '<button class="bare" data-do="more">show more</button>' : ''}</div>
-  ${openingsPart()}
-  ${sure ? `<div class="stack"><p class="err" role="alert">This removes ${games.length === 1 ? 'your game and its review' : `all ${games.length} games and their reviews`} from this browser. You can't undo it.</p><div class="row"><button class="bare err" data-do="forget">yes, remove them</button><button class="bare" data-do="keep">keep them</button></div></div>` : '<button class="bare err fit" data-do="forget">remove all games</button>'}`;
+  <details id="paste"><summary>paste a PGN</summary><label>one or more games<textarea id="pgn" rows="6"></textarea></label><label>your name in those games<input id="pu" value="${esc(cfg.user)}"></label><button data-do="pgn">add</button></details>
+  ${!n ? '' : sure ? `<div class="stack"><p class="err" role="alert">This removes ${n === 1 ? 'your game and its review' : `all ${n} games and their reviews`} from this browser. You can't undo it.</p><div class="row"><button class="bare err" data-do="forget">yes, remove them</button><button class="bare" data-do="keep">keep them</button></div></div>` : '<button class="bare err fit" data-do="forget">remove all games</button>'}`;
 }
 // Games are saved with the name of their opening, so this only takes time once.
 function nameOpenings(list) { const todo = list.filter(g => g.op == null); todo.forEach(g => { g.op = opening(g.moves).name; }); return todo.length; }
@@ -52,28 +75,41 @@ async function runReview() {
   if (here().name === 'review') show();
 }
 const leaveGame = m => openAnalysis(LONDON, [...R.moves.slice(0, R.ply), m.san], R.ply + 1, '#review');
-const said = { brilliant: 'brilliant: a sacrifice that works', great: 'a great move, the only good one here', best: 'the best move', excellent: 'excellent', good: 'good', book: 'a known opening move', inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a miss: your opponent\'s mistake went unpunished', blunder: 'a blunder' };
+const said = { brilliant: 'brilliant: a sacrifice that works', great: 'a great move, the only good one here', best: 'the best move', excellent: 'excellent', good: 'good', book: 'a known opening move', inaccuracy: 'an inaccuracy', mistake: 'a mistake', miss: 'a miss: a chance let go', blunder: 'a blunder' };
+const SIGNS = { brilliant: '!!', great: '!', best: '★', excellent: '✓', good: '•', book: '≡', inaccuracy: '?!', mistake: '?', miss: '×', blunder: '??' };
+const sign = k => `<span class="sign k ${k}" aria-hidden="true">${SIGNS[k]}</span>`;
+const other = c => c === 'w' ? 'b' : 'w';
+// The name bar above or below the board: whoever sits at that side.
+function bar(up) {
+  const c = (board.flipped ? 'b' : 'w') === 'w' === up ? 'b' : 'w', g = R.g, mine = c === g.side;
+  return `<p class="who pl ${c}">${mine ? player('you', g.mine) : player(g.opp, g.elo)}${g.score == null ? '' : `<span class="soft">${(mine ? g.score : 1 - g.score) === .5 ? '½' : mine ? g.score : 1 - g.score}</span>`}</p>`;
+}
 function reviewPanel() {
-  const { g, r } = R, me = g.side;
-  const head = `<div class="stack"><h2>${esc(g.opp)}</h2><p class="soft">you were ${me === 'w' ? 'white' : 'black'} and ${g.score === .5 ? 'drew' : g.score == null ? "didn't finish" : resultOf(g)}${/^https:/.test(g.url) ? `. <a href="${esc(g.url)}" target="_blank" rel="noopener">original game</a>` : ''}</p></div>`;
+  const { g, r } = R, me = g.side, keys = `<div class="keys"><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div>`;
+  const head = `<div class="head"><button class="tool" data-go="#games" aria-label="back to games" title="back to games">‹</button><h2>game review</h2>${/^https:/.test(g.url) ? `<a class="soft" href="${esc(g.url)}" target="_blank" rel="noopener">original</a>` : ''}</div>`;
   if (R.fail) return head + '<p class="err">The engine couldn\'t start in this browser.</p>';
-  if (!r) return `${head}<div class="stack"><progress id="prog" max="${R.moves.length + 1}" value="${R.evals.length}"></progress><p class="soft" id="pn">analyzing</p></div>`;
-  const m = R.ply ? r.moves[R.ply - 1] : null, word = (k, t) => `<span class="k ${k}">${t}</span>`, line = k => `${word(k, k)}<span>${r[me][k]}</span><span>${r[me === 'w' ? 'b' : 'w'][k]}</span>`;
-  return `${head}<svg id="graph" role="img" aria-label="evaluation during the game"></svg>
-  <p class="say">${m ? `${word(m.kind, esc(numbered([m.san], R.ply - 1)))} is ${said[m.kind]}${m.san === m.best || !m.best ? '.' : `. ${isBad(m.kind) ? 'Best was' : 'The engine liked'} ${word('best', esc(m.best))}.`}` : '<span class="soft">Step through the game, or jump to the mistakes.</span>'}</p>
-  <div class="row"><button class="go" data-do="mistake">next mistake</button><button data-do="explore">analyze</button></div>
-  <div><div class="acc"><span></span><span>you</span><span title="${esc(g.opp)}">${esc(g.opp)}</span><span>accuracy</span>${[me, me === 'w' ? 'b' : 'w'].map(c => `<strong>${r[c].acc?.toFixed(0) ?? '-'}</strong>`).join('')}${['brilliant', 'great', 'best', 'mistake', 'blunder'].map(line).join('')}</div>
-  <details id="kinds"${openKinds ? ' open' : ''}><summary>other moves</summary><div class="acc">${['excellent', 'good', 'book', 'inaccuracy', 'miss'].map(line).join('')}</div></details></div>`;
+  if (!r) return `${head}<div class="stack"><progress id="prog" max="${R.moves.length + 1}" value="${R.evals.length}"></progress><p class="soft" id="pn">analyzing</p></div>${moveList(R, () => '', 'pairs')}${keys}`;
+  const m = R.ply ? r.moves[R.ply - 1] : null, word = (k, t) => `<span class="k ${k}">${t}</span>`;
+  const line = k => `${word(k, k)}<span class="k ${k}">${r[me][k]}</span>${sign(k)}<span class="k ${k}">${r[other(me)][k]}</span>`;
+  const row = (t, f) => `<span>${t}</span>${f(r[me])}<i></i>${f(r[other(me)])}`;
+  return `${head}
+  <p class="say">${m ? `${sign(m.kind)}<span>${word(m.kind, esc(numbered([m.san], R.ply - 1)))} is ${said[m.kind]}${m.san === m.best || !m.best ? '.' : `. ${isBad(m.kind) ? 'Best was' : 'The engine liked'} ${word('best', esc(m.best))}.`}</span>` : '<span class="soft">Step through the game, or jump to the key moments.</span>'}</p>
+  <svg id="graph" role="img" aria-label="evaluation during the game"></svg>
+  ${peopleOpen() ? `<div class="slot">${peopleBox()}</div>` : `<div class="slot acc"><span></span><span>you</span><i></i><span title="${esc(g.opp)}">${esc(g.opp)}</span>${row('accuracy', x => `<strong>${x.acc?.toFixed(1) ?? '-'}</strong>`)}${r.w.like || r.b.like ? row('<span title="A rough guess from how much each move cost">played like</span>', x => `<span>${x.like ?? '-'}</span>`) : ''}
+    ${['brilliant', 'great', 'best', 'mistake', 'blunder'].map(line).join('')}${openKinds ? ['excellent', 'good', 'book', 'inaccuracy', 'miss'].map(line).join('') : ''}</div>`}
+  <div class="tools">${peopleButton()}${peopleOpen() ? '' : `<button class="unfold" data-do="kinds" aria-expanded="${openKinds}" aria-label="${openKinds ? 'fewer' : 'all'} kinds of moves">${icon('down')}</button>`}</div>
+  <button class="go" data-do="moment">next key moment</button>
+  ${moveList(R, i => 'k ' + r.moves[i].kind, 'pairs')}${keys}`;
 }
 function graph() {
   const s = $('#graph'); if (!s || !R.r) return;
   const w = s.clientWidth, h = s.clientHeight, n = R.evals.length - 1, x = i => i / n * w, y = i => h - winPct(R.evals[i][0]) / 100 * h; s.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  s.innerHTML = `<path class="white" d="M0 ${h}${R.evals.map((_, i) => `L${x(i).toFixed(1)} ${y(i).toFixed(1)}`).join('')}L${w} ${h}Z"/><line class="middle" x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}"/>${R.r.moves.map((m, i) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(m.kind) ? `<circle class="k ${m.kind}" cx="${x(i + 1)}" cy="${Math.max(5, Math.min(h - 5, y(i + 1)))}" r="4"/>` : '').join('')}<line class="now" x1="${x(R.ply)}" x2="${x(R.ply)}" y1="0" y2="${h}"/>`;
+  s.innerHTML = `<path class="white" d="M0 ${h}${R.evals.map((_, i) => `L${x(i).toFixed(1)} ${y(i).toFixed(1)}`).join('')}L${w} ${h}Z"/><line class="middle" x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}"/>${R.r.moves.map((m, i) => isKey(m.kind) ? `<circle class="k ${m.kind}" cx="${x(i + 1)}" cy="${Math.max(5, Math.min(h - 5, y(i + 1)))}" r="4"/>` : '').join('')}<line class="now" x1="${x(R.ply)}" x2="${x(R.ply)}" y1="0" y2="${h}"/>`;
   s.onclick = e => step((e.clientX - s.getBoundingClientRect().left) / w * n + .5 | 0);
 }
 new ResizeObserver(() => { if (here().name === 'review') graph(); }).observe($('#panel'));
 
-function add(list) { nameOpenings(list); const by = new Map(db.games.map(g => [g.id, g])); list.forEach(g => by.set(g.id, g)); setGames([...by.values()].sort((a, b) => b.t - a.t).slice(0, 2000)); say(); if (here().name === 'games') show(); }
+function add(list) { nameOpenings(list); const by = new Map(db.games.map(g => [g.id, g])); list.forEach(g => by.set(g.id, g)); setGames([...by.values()].sort((a, b) => b.t - a.t).slice(0, 2000)); say(); go('#games'); }
 async function importGames() {
   cfg.user = $('#u1').value.trim(); cfg.liUser = $('#u2').value.trim(); cfg.months = +$('#mo').value; saveCfg();
   if (!cfg.user && !cfg.liUser) return say('Fill in at least one username.');
@@ -87,16 +123,14 @@ async function importGames() {
 
 addPage('games', {
   tab: 'games', panel: gamesView,
-  enter() { if (nameOpenings(db.games)) save('games', db.games); }, leave() { sure = false; },
-  submit(e) { if (e.id === 'imp') importGames(); },
+  enter() { if (nameOpenings(db.games)) save('games', db.games); }, leave() { filterOpen = false; },
+  input(e) { if (e.id === 'fg') { findGame = e.value; $('#gl').innerHTML = gameRows(); } if (e.id === 'fo') { findOpening = e.value; $('#ol').innerHTML = openingRows(); } },
   do: {
     more() { shownGames += 20; show(); },
-    async login() { try { await remote.login(); } catch { say('Login only works over https or on localhost.'); } },
-    async logout() { await remote.logout(); show(); },
     moreOpenings() { shownOpenings += 20; show(); },
-    keep() { sure = false; show(); },
-    forget() { if (!sure) { sure = true; return show(); } sure = false; setGames([]); db.reviews = {}; save('reviews', null); show(); },
-    pgn() { const g = remote.fromPgn($('#pgn').value, $('#pu').value); g.length ? add(g) : say('No games found in that text.'); },
+    findGame() { findGame = findGame == null ? '' : null; show(); $('#fg')?.focus(); },
+    findOpening() { findOpening = findOpening == null ? '' : null; show(); $('#fo')?.focus(); },
+    filter() { filterOpen = !filterOpen; show(); },
   },
   click(d) {
     if (d.game) openGame(db.games[+d.game]);
@@ -105,12 +139,26 @@ addPage('games', {
     if (d.theirs) { const x = db.report.theirs[+d.theirs]; openAnalysis(LONDON, [...x.moves, x.san], x.moves.length + 1, '#games'); }
   },
 });
+addPage('import', {
+  tab: 'games', panel: importView, leave() { sure = false; },
+  submit(e) { if (e.id === 'imp') importGames(); },
+  do: {
+    async login() { try { await remote.login(); } catch { say('Login only works over https or on localhost.'); } },
+    async logout() { await remote.logout(); show(); },
+    keep() { sure = false; show(); },
+    forget() { if (!sure) { sure = true; return show(); } sure = false; setGames([]); db.reviews = {}; save('reviews', null); show(); },
+    pgn() { const g = remote.fromPgn($('#pgn').value, $('#pu').value); g.length ? add(g) : say('No games found in that text.'); },
+  },
+});
 addPage('review', {
   tab: 'games', ready: () => !!R, cur: () => R, side: () => R.g.side,
-  top: () => '<button class="bare" data-go="#games">‹ games</button>',
-  under: () => navRow() + moveList(R, i => R.r ? 'k ' + R.r.moves[i].kind : ''), panel: reviewPanel,
-  after() { graph(); const e = R.evals[R.ply]; if (e) setEval(e[0]); },
-  move: leaveGame,
+  above: () => bar(true), under: () => bar(false), panel: reviewPanel,
+  after() {
+    graph(); loadPeople(at(R).fen()); const e = R.evals[R.ply]; if (e) setEval(e[0]);
+    const l = $('.pairs'), c = l?.querySelector('[aria-current]'); if (l) l.scrollTop = c ? c.offsetTop - l.offsetTop - l.clientHeight / 2 : 0;
+  },
+  badge() { const m = R.r && R.ply && R.r.moves[R.ply - 1]; return m ? { sq: m.m.to, cls: 'sign k ' + m.kind, text: SIGNS[m.kind] } : null; },
+  move: leaveGame, click(d) { if (d.san) leaveGame(d); },
   // The move that was played, in the colour of its kind, and the best move if that was another one.
   arrows() {
     const m = R.r && R.ply && R.r.moves[R.ply - 1]; if (!m) return [];
@@ -118,9 +166,9 @@ addPage('review', {
     return [...(m.best && m.best !== m.san ? [arrow(m.best, 'best')] : []), arrow(m.san, m.kind)];
   },
   enter() { if (!R.r) runReview(); }, leave() { R.run++; engine.stop(); },
-  toggle(e) { if (e.id === 'kinds') openKinds = e.open; },
   do: {
-    mistake() { const own = R.g.side === 'w' ? 0 : 1, bad = R.r.moves.map((x, i) => isBad(x.kind) && i % 2 === own ? i + 1 : 0).filter(Boolean); if (bad.length) step(bad.find(p => p > R.ply) || bad[0]); },
-    explore() { openAnalysis(LONDON, R.moves, R.ply, '#review'); },
+    moment() { const l = R.r.moves.map((x, i) => isKey(x.kind) ? i + 1 : 0).filter(Boolean); if (l.length) step(l.find(p => p > R.ply) || l[0]); },
+    people: togglePeople, peopleLogin() { remote.login('#games').catch(() => {}); }, // the open game is gone after logging in
+    kinds() { openKinds = !openKinds; show(); },
   },
 });

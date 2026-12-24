@@ -12,9 +12,9 @@ const rand = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 const home = () => location.origin + location.pathname;
 
 // OAuth with PKCE. No scopes: the token can only read what's public anyway.
-export async function login() {
+export async function login(back = location.hash) {
   const verifier = rand(), state = rand();
-  sessionStorage.setItem('pkce', JSON.stringify({ verifier, state, back: location.hash }));
+  sessionStorage.setItem('pkce', JSON.stringify({ verifier, state, back }));
   const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   location.href = LI + '/oauth?' + new URLSearchParams({ response_type: 'code', client_id: CLIENT, redirect_uri: home(), code_challenge_method: 'S256', code_challenge: challenge, state });
 }
@@ -69,7 +69,7 @@ export async function chessCom(user, months, tell) {
       const moves = plainMoves(g.pgn), result = g.pgn.match(/\[Result "(.+?)"\]/)?.[1];
       if (!moves.length || result === '*') continue; // nobody moved, or the game was aborted
       const side = g.white.username.toLowerCase() === user.trim().toLowerCase() ? 'w' : 'b', o = side === 'w' ? g.black : g.white;
-      out.push({ id: g.url, url: g.url, side, t: g.end_time * 1000, moves, score: pts(result, side), opp: o.username, elo: o.rating });
+      out.push({ id: g.url, url: g.url, side, t: g.end_time * 1000, moves, score: pts(result, side), opp: o.username, elo: o.rating, mine: g[side === 'w' ? 'white' : 'black'].rating, speed: g.time_class });
     }
   }
   return out;
@@ -85,7 +85,7 @@ export async function lichess(user, months, tell) {
   for (let x; !(x = await body.read()).done;) { const t = dec.decode(x.value, { stream: true }); text += t; n += t.split('\n').length - 1; tell(`Lichess: ${n} games`); }
   return text.split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(g => g.variant === 'standard' && g.moves && !UNFINISHED.includes(g.status)).map(g => {
     const side = g.players.white.user?.name.toLowerCase() === user.trim().toLowerCase() ? 'w' : 'b', o = g.players[side === 'w' ? 'black' : 'white'];
-    return { id: g.id, url: LI + '/' + g.id, side, t: g.createdAt, moves: g.moves.split(' '), score: g.winner ? +(g.winner[0] === side) : .5, opp: o.user?.name || (o.aiLevel ? 'Stockfish level ' + o.aiLevel : 'anonymous'), elo: o.rating };
+    return { id: g.id, url: LI + '/' + g.id, side, t: g.createdAt, moves: g.moves.split(' '), score: g.winner ? +(g.winner[0] === side) : .5, opp: o.user?.name || (o.aiLevel ? 'Stockfish level ' + o.aiLevel : 'anonymous'), elo: o.rating, mine: g.players[side === 'w' ? 'white' : 'black'].rating, speed: g.speed };
   });
 }
 const UNFINISHED = ['created', 'started', 'aborted', 'noStart', 'unknownFinish'];
@@ -95,21 +95,22 @@ export function fromPgn(text, user) {
   const u = user.trim().toLowerCase();
   return parsePgn(text).map(p => {
     const side = u && (p.h.Black || '').toLowerCase() === u ? 'b' : 'w', url = [p.h.Link, p.h.Site].find(x => /^https:\/\//.test(x || '')) || '';
-    return { id: url || slugless(p.moves.join(' ') + p.h.Date), url, side, t: Date.parse((p.h.UTCDate || p.h.Date || '').replace(/\./g, '-')) || Date.now(), moves: p.moves, score: pts(p.h.Result, side), opp: (side === 'w' ? p.h.Black : p.h.White) || '?', elo: +(side === 'w' ? p.h.BlackElo : p.h.WhiteElo) || null };
+    return { id: url || slugless(p.moves.join(' ') + p.h.Date), url, side, t: Date.parse((p.h.UTCDate || p.h.Date || '').replace(/\./g, '-')) || Date.now(), moves: p.moves, score: pts(p.h.Result, side), opp: (side === 'w' ? p.h.Black : p.h.White) || '?', elo: +(side === 'w' ? p.h.BlackElo : p.h.WhiteElo) || null, mine: +(side === 'w' ? p.h.WhiteElo : p.h.BlackElo) || null };
   });
 }
 const slugless = s => 'pgn:' + s;
 
 // Real move statistics around a rating. Lichess requires a login for this since 2026.
 const cache = new Map();
+const groups = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+const around = rating => { const i = Math.max(0, groups.findLastIndex(g => g <= rating)); return [groups[i], groups[i + 1]].filter(Boolean).join(','); };
+export const explored = (fen, rating) => cache.get(around(rating) + fen); // what was already asked, or undefined
 export async function explorer(fen, rating) {
   if (!auth()) return null;
-  const groups = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
-  const i = Math.max(0, groups.findLastIndex(g => g <= rating)), rs = [groups[i], groups[i + 1]].filter(Boolean).join(',');
-  const id = rs + fen;
+  const ratings = around(rating), id = ratings + fen;
   if (!cache.has(id)) {
-    const r = await fetch('https://explorer.lichess.org/lichess?' + new URLSearchParams({ variant: 'standard', fen, speeds: 'blitz,rapid,classical', ratings: rs, moves: 8, topGames: 0, recentGames: 0 }), { headers: bearer() });
-    if (r.status === 401) { save('lichess', null); throw new Error('Your Lichess login has expired. Log in again under games.'); }
+    const r = await fetch('https://explorer.lichess.org/lichess?' + new URLSearchParams({ variant: 'standard', fen, speeds: 'blitz,rapid,classical', ratings, moves: 8, topGames: 0, recentGames: 0 }), { headers: bearer() });
+    if (r.status === 401) { save('lichess', null); throw new Error('Your Lichess login has expired.'); }
     if (!r.ok) throw fail('Lichess', r, '');
     cache.set(id, await r.json());
   }

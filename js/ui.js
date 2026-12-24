@@ -6,7 +6,8 @@
 //   cur()          what's on the board: { moves, ply }
 //   side(st)       'w' or 'b': who sits at the bottom
 //   open(st)       runs before drawing; return true to stop, when it goes elsewhere
-//   top(st), under(st), panel(st)    HTML above, under and next to the board
+//   top(st), above(st), under(st), panel(st)    HTML at the top, right above, under and next to the board
+//   badge()        a mark on a square: { sq, cls, text }
 //   after(st)      runs when the HTML is in place
 //   move(m)        a move was made on the board
 //   mine(g), arrows(g, fen, live)    may you move, and which arrows to show
@@ -37,7 +38,7 @@ export const board = new Board($('#board'), m => page().move?.(m));
 export function draw() {
   const p = page(), c = p.cur?.(); if (!c) return;
   const g = at(c), h = g.history({ verbose: true }), live = c.ply === c.moves.length;
-  board.set(g, { last: h.at(-1), movable: p.mine ? p.mine(g, live) : true, arrows: p.arrows?.(g, live) || [] });
+  board.set(g, { last: h.at(-1), movable: p.mine ? p.mine(g, live) : true, arrows: p.arrows?.(g, live) || [], badge: p.badge?.() });
 }
 export function step(p) {
   const c = page().cur?.(); if (!c) return;
@@ -48,8 +49,17 @@ export function setEval(cp, text = evalText(cp)) {
   const t = Math.abs(cp) < 30 ? 'about equal' : `${cp > 0 ? 'White' : 'Black'} is ahead, ${evalText(cp)}`; e.setAttribute('aria-label', t); e.title = t;
   if (n) n.textContent = text;
 }
-export const navRow = () => `<div class="nav"><p id="cp"></p><div><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div></div>`;
-export const moveList = (c, cls = () => '') => `<div class="moves">${c.moves.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button class="${cls(i)}" data-ply="${i + 1}"${i + 1 === c.ply ? ' aria-current="step"' : ''}>${esc(m)}</button>`).join('')}</div>`;
+export const navRow = () => `<div class="nav"><p id="cp"></p><p class="eng" id="eng"></p><div><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div></div>`;
+// look: '' runs on like text, 'pairs' puts White and Black in two columns
+export const moveList = (c, cls = () => '', look = '') => `<div class="moves ${look}">${c.moves.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button class="${cls(i)}" data-ply="${i + 1}"${i + 1 === c.ply ? ' aria-current="step"' : ''}>${esc(m)}</button>`).join('')}</div>`;
+
+/* ---------- icons ---------- */
+const ICONS = {
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>', filter: '<path d="M4 7h16M7 12h10M10 17h4"/>', chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', down: '<path d="M6 9l6 6 6-6"/>',
+  bullet: '<path d="M4 9h9c4 0 7 1.5 7 3s-3 3-7 3H4zM8 9v6"/>', blitz: '<path d="M13 3L6 13h5l-1 8 8-11h-6z"/>', rapid: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M10 3h4"/>', daily: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',
+};
+export const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.rapid}</svg>`;
+export const iconButton = (n, act, label, on, words) => `<button class="tool${words ? ' wide' : ''}" data-do="${act}"${words ? '' : ` aria-label="${label}" title="${label}"`} aria-expanded="${!!on}">${icon(n)}${words ? label : ''}</button>`;
 
 /* ---------- messages ---------- */
 let message = '';
@@ -62,11 +72,13 @@ const attr = x => 'data-' + x.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 export function show() {
   const { name, id } = here(), p = pages[name], h = location.hash, st = id && study(id);
   document.body.dataset.view = name;
-  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === p.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === (a.className === 'sub' ? name : p.tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (p.open?.(st)) return;
   // Redrawing replaces the buttons, so give the focus back to the same one.
   const f = document.activeElement, same = f?.closest?.('main') && (f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'side', 'colour', 'by', 'themeSet'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0]);
-  $('#top').innerHTML = p.top?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
+  const scrolled = ['#panel', '.pairs'].map(x => $(x)?.scrollTop || 0);
+  $('#top').innerHTML = p.top?.(st) || ''; $('#above').innerHTML = p.above?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
+  if (shown === h) ['#panel', '.pairs'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });
   if (same && shown === h) $('main ' + same)?.focus({ preventScroll: true });
   if (shown !== h) { const s = p.side?.(st); if (s) board.orient(s === 'b'); scrollTo(0, 0); shown = h; }
   draw(); p.after?.(st);

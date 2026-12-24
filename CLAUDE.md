@@ -5,11 +5,25 @@ Static chess site: studies, flashplay (practise lines), and Stockfish review of 
 ## Rules
 
 - **Simplistic.** Every screen shows as little as possible. Before adding a button or text, see if something can go instead. Extra options belong behind a `<details>`.
-- **The look will change.** It follows Monkeytype now, and will probably move away from it. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
+- **The look.** The colours are Monkeytype's dark grey and yellow, the fonts are Roboto Mono and Lexend Deca, and the shapes are like chess.com's: a panel card beside the board, chunky buttons, marks on the board. The top bar has no background: only the logo and plain links. No chess.com logo, artwork or name in the design. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
 - **Words.** Openings are called *studies*, practising is *flashplay*. Interface text is short and lowercase; explanations are normal sentences.
 - **Checked moves only.** London moves are checked with Stockfish. Never add a White move the build tool warns about without a note that says why.
 - **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`) without converting what's stored.
 - **No server and no tracking.** The browser talks directly to chess.com and Lichess.
+
+## Logo and favicon
+
+The owner chose these two. Use them as they are; don't draw, generate or pick another logo.
+
+| Use | File | What it is |
+|---|---|---|
+| Logo: site header, about page, README, anything 48px or larger | `img/logo.svg` | Knight with a block mane and a question mark for a tail (design H2) |
+| Favicon and app icons, anything smaller than 48px | `img/favicon.svg` | The same knight as a plain silhouette, no mane (design H5) |
+
+- **The logo in the site is the accent colour**, in every theme, through `--logo` in `theme.css`. No gradient, shadow or outline. The favicon is black or white.
+- `logo.svg` uses `currentColor`, so put the SVG inline in the HTML and set its `color` in CSS, through a name in `theme.css`. In an `<img>` it is always black. `favicon.svg` switches between black and white by itself.
+- Don't redraw, stretch, rotate, mirror or crop them, and don't add a base under the knight. The tail and its dot are part of the logo. Keep some empty space around it.
+- For another format or size (PNG, `.ico`, apple-touch-icon), export it from these SVGs.
 
 ## Test before every commit
 
@@ -28,7 +42,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 | Area | Files |
 |---|---|
 | Content: lines and explanations | `data/`, `tools/` |
-| Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/board.js` |
+| Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/board.js`, `js/people.js` |
 | Games: import and review | `js/games.js`, `js/remote.js`, `js/engine.js` |
 | Shared, one agent at a time | `js/core.js`, `js/state.js`, `js/ui.js`, `js/app.js`, `js/settings.js`, `css/`, `index.html`, `tests/` |
 
@@ -42,6 +56,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - `ui.js`: board, address bar and drawing. The comment at the top lists what a page can do.
 - Each page registers itself with `addPage(name, {...})`. `app.js` passes clicks and keys to the page you're on: `data-do="x"` calls `do.x()`, other `data-*` buttons go to `click()`.
 - Text from games, PGNs or Lichess goes through `esc()` before it becomes HTML.
+- `people.js`: "what people play", the Lichess statistics on the analysis board and in the review. It asks nothing while it's closed.
 - `engine.js` runs one Stockfish search at a time. A new search cancels the old one, which then returns `null`.
 
 ## Known limits

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, key, Chess, DAY } from '../js/core.js';
+import { Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, playedLike, key, Chess, DAY } from '../js/core.js';
 import { parsePgn, fromPgn, chessCom, lichess } from '../js/remote.js';
 
 const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
@@ -87,4 +87,8 @@ test('import: the period, unfinished games and opponents without a name', async 
     const c = await chessCom('me', 6, () => {}); assert.deepEqual(c.map(x => x.score), [1, .5]); assert.deepEqual(c[0].moves, ['e4', 'c5', 'Nf3']); assert.equal(asked.length, 2);
     const l = await lichess('me', 6, () => {}); assert.equal(l.length, 1); assert.equal(l[0].opp, 'anonymous'); assert.equal(l[0].score, 1);
   } finally { globalThis.fetch = real; }
+});
+test('a rating guess needs enough moves, and cheaper moves mean a higher rating', () => {
+  const l = (n, cp) => Array.from({ length: n }, () => ({ cp }));
+  assert.equal(playedLike(l(9, 10)), null); assert.ok(playedLike(l(20, 20)) > playedLike(l(20, 80))); assert.equal(playedLike(l(20, 75)) % 50, 0);
 });
