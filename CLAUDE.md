@@ -18,11 +18,11 @@ The owner chose these two. Use them as they are; don't draw, generate or pick an
 | Use | File | What it is |
 |---|---|---|
 | Logo: site header, about page, README, anything 48px or larger | `img/logo.svg` | Knight with a block mane and a question mark for a tail (design H2) |
-| Favicon and app icons, anything smaller than 48px | `img/favicon.svg` | The same knight as a plain silhouette, no mane (design H5) |
+| Favicon and app icons, anything smaller than 48px | `img/favicon.svg` | The same knight as a plain silhouette, no mane (design H5), yellow on a dark grey rounded square |
 
-- **The logo in the site is the accent colour**, in every theme, through `--logo` in `theme.css`. No gradient, shadow or outline. The favicon is black or white.
+- **The logo in the site is the accent colour**, in every theme, through `--logo` in `theme.css`. No gradient, shadow or outline. The favicon has the same yellow and grey as the dark theme (`--accent` and `--bg`), written in the file itself because it can't read `theme.css`.
 - Browsers hold on to an old favicon: after changing it, raise the number behind `favicon.svg?v=` in `index.html`.
-- `logo.svg` uses `currentColor`, so put the SVG inline in the HTML and set its `color` in CSS, through a name in `theme.css`. In an `<img>` it is always black. `favicon.svg` switches between black and white by itself.
+- `logo.svg` uses `currentColor`, so put the SVG inline in the HTML and set its `color` in CSS, through a name in `theme.css`. In an `<img>` it is always black.
 - Don't redraw, stretch, rotate, mirror or crop them, and don't add a base under the knight. The tail and its dot are part of the logo. Keep some empty space around it.
 - For another format or size (PNG, `.ico`, apple-touch-icon), export it from these SVGs.
 
