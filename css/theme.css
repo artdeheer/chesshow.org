@@ -28,6 +28,7 @@
   --gap-big: 20px;      /* between sections */
   --bar: 72px;          /* height of the top bar */
   --page: 1320px;       /* widest page */
+  --board-size: 560px;  /* the board until someone drags it to another size */
   --page-text: 720px;   /* widest list or form */
 
   /* the board: the same in every theme unless a theme changes it */

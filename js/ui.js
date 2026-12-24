@@ -16,7 +16,7 @@
 //   click(data, st), input(el), change(el, st), submit(el), key(event)
 import { Board } from './board.js';
 import { Chess, winPct, evalText } from './core.js';
-import { esc, byId, study } from './state.js';
+import { esc, byId, study, cfg, saveCfg } from './state.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const pages = {};
@@ -35,6 +35,18 @@ export const go = h => { location.hash === h ? show() : location.hash = h; };
 export const at = (c, p = c.ply) => { const g = new Chess(); c.moves.slice(0, p).forEach(m => g.move(m)); return g; };
 export const arrowOf = (fen, san) => { const m = new Chess(fen).move(san); return { from: m.from, to: m.to }; };
 export const board = new Board($('#board'), m => page().move?.(m));
+// The corner of the board changes its size on every page; it's remembered, and never gets taller than the window.
+const setSize = px => { px ? document.documentElement.style.setProperty('--board-size', px + 'px') : document.documentElement.style.removeProperty('--board-size'); };
+setSize(cfg.board);
+{
+  const grip = $('#grip'); let from = null;
+  grip.addEventListener('pointerdown', e => { from = { x: e.clientX, y: e.clientY, w: $('#play').offsetWidth }; grip.setPointerCapture(e.pointerId); e.preventDefault(); });
+  // The board is centred, so on one side it only grows half as fast as the pointer moves; doubling keeps the corner under it.
+  grip.addEventListener('pointermove', e => { if (from) { const d = Math.max(e.clientX - from.x, e.clientY - from.y); setSize(cfg.board = Math.round(Math.max(320, Math.min(1000, innerHeight - 90, from.w + d * 1.5)))); } });
+  const end = () => { if (from) { from = null; saveCfg(); } };
+  grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  grip.addEventListener('dblclick', () => { delete cfg.board; setSize(); saveCfg(); });
+}
 export function draw() {
   const p = page(), c = p.cur?.(); if (!c) return;
   const g = at(c), h = g.history({ verbose: true }), live = c.ply === c.moves.length;

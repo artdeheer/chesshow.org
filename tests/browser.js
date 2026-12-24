@@ -118,6 +118,12 @@ test('games: review, with key moments, arrows and kinds of moves', async () => {
   await square('a2'); await square('a3'); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#graph').waitFor();
   await page.click('nav a[href="#games"]'); await page.click('#openings summary'); await page.locator('[data-theirs]').first().click(); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#games').waitFor();
 });
+test('the board can be dragged to another size, which is remembered', async () => {
+  await open('#study-london-system'); const width = () => page.evaluate(() => document.querySelector('#play').offsetWidth), before = await width();
+  const g = await page.locator('#grip').boundingBox(); await page.mouse.move(g.x + 11, g.y + 11); await page.mouse.down(); await page.mouse.move(g.x - 69, g.y - 69, { steps: 4 }); await page.mouse.up();
+  const small = await width(); assert.ok(small < before - 60, `${before} ${small}`); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await width(), small);
+  await page.locator('#grip').dblclick(); assert.equal(await width(), before);
+});
 test('Lichess login, statistics and settings', async () => {
   await open('#import'); await page.click('[data-do=login]'); await page.locator('[data-do=logout]').waitFor({ state: 'attached' });
   await open('#study-london-system'); await wait(400); assert.equal(asked, 0); assert.equal(await page.locator('#people').count(), 0); // closed: nothing is asked

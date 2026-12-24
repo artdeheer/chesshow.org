@@ -23,22 +23,26 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-blo
 #stage{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px}
 @media(min-width:860px){
   /* the board is as large as the height allows, after the bar and what stands above and below it; the panel gets the rest */
-  [data-view=study] main,[data-view=review] main{--under:72px;grid-template-columns:minmax(0,calc(100dvh - var(--bar) - 6px - var(--under))) minmax(290px,1fr);gap:12px 24px;align-items:start;padding-bottom:16px}[data-view=study] main{--under:164px}
+  [data-view=study] main,[data-view=review] main{--under:72px;justify-content:center;grid-template-columns:minmax(0,min(var(--board-size),calc(100dvh - var(--bar) - 6px - var(--under)))) minmax(290px,400px);gap:12px 24px;align-items:start;padding-bottom:16px}[data-view=study] main{--under:164px}
   #panel:has(#games){grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:24px 40px}#panel:has(#games)>:not(#games,#openings){grid-column:1/-1}
-  [data-view=study] #panel,[data-view=review] #panel{position:sticky;top:14px;max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}[data-view=review] #panel{display:flex;flex-direction:column;height:calc(100dvh - var(--bar) - 30px)}.pairs{flex:1 0 96px}.keys{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;z-index:1}
+  [data-view=study] #panel,[data-view=review] #panel{position:sticky;top:14px;max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}[data-view=review] #panel{display:flex;flex-direction:column;height:min(calc(100dvh - var(--bar) - 30px),max(712px,calc(var(--board-size) + 60px)))}.pairs{flex:1 0 96px}.keys{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;z-index:1}
   [data-view=study] #top,[data-view=review] #top{grid-column:1/-1}
   [data-view=study] #play,[data-view=review] #play{position:sticky;top:14px}
 }
 .card,[data-view=study] #panel,[data-view=review] #panel{background:var(--bg-alt);border-radius:var(--radius);padding:16px 18px}.card{padding-top:8px}[data-view=review] #panel{gap:10px}[data-view=review] .head{min-height:36px}[data-view=review] .tool{min-height:36px}
 [data-view=study] #panel button:not(.go),[data-view=review] #panel button:not(.go){--bg-alt:var(--bg)}
-[data-view=play] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),620px);margin:auto}
+[data-view=play] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),var(--board-size));margin:auto}
+/* drag this corner to resize the board */
+#stage{position:relative}#grip{position:absolute;right:-9px;bottom:-9px;width:22px;height:22px;z-index:6;cursor:nwse-resize;touch-action:none;opacity:.55;background:linear-gradient(135deg,transparent 58%,var(--text-soft) 58% 66%,transparent 66% 76%,var(--text-soft) 76% 84%,transparent 84%)}#grip:hover{opacity:1}@media(max-width:859px){#grip{display:none}}
 [data-view=play] #eval{display:none}[data-view=play] #stage{grid-template-columns:minmax(0,1fr)}
 [data-view=play] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}
 /* who is ahead: White fills from White's side */
 #eval{position:relative;background:var(--side-black);border-radius:4px;overflow:hidden}
 #eval i{position:absolute;inset:auto 0 0;height:var(--white,50%);background:var(--side-white);transition:height .3s}#eval.flip i{inset:0 0 auto}
-#board{position:relative;aspect-ratio:1;width:100%;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:var(--radius-board);overflow:hidden}
-.sq{position:absolute;width:12.5%;height:12.5%;background:var(--square-light)}.sq.d{background:var(--square-dark)}
+#board{position:relative;aspect-ratio:1;width:100%;width:round(down,100%,8px);user-select:none;-webkit-user-select:none;touch-action:none;border-radius:var(--radius-board);overflow:hidden}
+.sq{position:absolute;width:12.5%;height:12.5%;}
+/* the squares are one picture, so no hairlines show between them; a width of whole squares keeps the pieces sharp */
+.squares{position:absolute;inset:0;background:conic-gradient(var(--square-dark) 25%,var(--square-light) 0 50%,var(--square-dark) 0 75%,var(--square-light) 0) 0 0/25% 25%}
 .sq.lm::before,.sq.sel::before{content:"";position:absolute;inset:0;background:var(--board-mark);opacity:.45}.sq.sel::before{opacity:.75}
 .sq.dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--board-hint)}
 .sq.cap::after{content:"";position:absolute;inset:5%;border-radius:50%;border:5px solid var(--board-hint)}
