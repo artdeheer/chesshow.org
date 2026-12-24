@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, playedLike, key, Chess, DAY } from '../js/core.js';
+import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, key, Chess, DAY } from '../js/core.js';
 import { randomLayout, askSquare, PIECE_COUNT } from '../js/blind.js';
-import { parsePgn, fromPgn, chessCom, lichess } from '../js/remote.js';
+import { parsePgn, fromPgn, chessCom, lichess, puzzle } from '../js/remote.js';
 
 const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
 const london = load('repertoire.json'), extra = load('replies.json');
@@ -108,4 +108,24 @@ test('blind guessing: random boards look legal, and most questions are about a p
 test('a chess.com rating becomes a Lichess rating', () => {
   for (const [r, speed, want] of [[500, 'blitz', 1090], [1200, 'blitz', 1560], [1500, 'blitz', 1760], [2200, 'blitz', 2220], [3000, 'blitz', 2750], [1170, 'rapid', 1550], [1500, 'rapid', 1800], [1870, 'rapid', 2070], [1500, undefined, 1760]]) assert.ok(Math.abs(toLichess(r, speed) - want) <= 10, `${speed} ${r}: ${toLichess(r, speed)}`);
   for (const speed of ['blitz', 'rapid']) for (let r = 200; r < 3200; r += 50) assert.ok(toLichess(r + 50, speed) > toLichess(r, speed), speed + r);
+});
+test('puzzles: the built-in ones are legal, and answers from Lichess are checked', async () => {
+  const all = load('puzzles.json'); assert.ok(all.length >= 25); assert.equal(new Set(all.map(p => p.id)).size, all.length);
+  for (const p of all) {
+    const q = readPuzzle(p.game, p.moves); assert.ok(q, p.id); const g = new Chess(); q.moves.forEach(m => g.move(m));
+    assert.equal(key(g.fen()), key(p.fen), p.id); assert.equal(g.turn(), q.side); assert.ok(p.moves.length <= 5, p.id);
+  }
+  assert.equal(new Set(all.map(p => p.fen.split(' ')[1])).size, 2);
+  assert.equal(readPuzzle('e4 e5', ['e2e4']), null); assert.equal(readPuzzle('e4 e5', ['g1f3', 'b8c6']), null);
+  const promo = 'e4 d5 e5 d4 e6 d3 exf7+ Kd7'; assert.ok(readPuzzle(promo, ['f7g8q'])); assert.equal(readPuzzle(promo, ['f7g8n']), null);
+  const real = globalThis.fetch, asked = []; let answer;
+  globalThis.fetch = async u => { asked.push(u); if (!answer) throw new Error('offline'); return answer; };
+  const ok = x => ({ ok: true, status: 200, json: async () => x });
+  try {
+    answer = ok({ game: { id: 'g', pgn: 'e4 e5 Qh5 Nc6 Bc4 Nf6' }, puzzle: { id: 'abc', rating: 900, plays: 1, solution: ['h5f7'], themes: ['mate'], initialPly: 5 } });
+    assert.deepEqual((await puzzle()).solution, ['Qxf7#']);
+    answer = ok({ game: { pgn: 'e4 e5' }, puzzle: { id: 'abc', solution: ['h5f7'] } }); assert.equal(await puzzle(), null);
+    answer = ok({ something: 'else' }); assert.equal(await puzzle(), null); answer = null; assert.equal(await puzzle(), null);
+    answer = { ok: false, status: 429 }; assert.equal(await puzzle(), null); const n = asked.length; await puzzle(); assert.equal(asked.length, n); // waits a minute
+  } finally { globalThis.fetch = real; }
 });

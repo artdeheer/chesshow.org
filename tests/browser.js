@@ -37,6 +37,10 @@ const GAMES = [['1. d4 d5 2. Bf4 Nf6 3. e3 Nh5 4. Bg3 Nxg3', '0-1', 'Tester', 'F
   ['1. e4 c5 2. Nf3', '1/2-1/2', 'Foe3', 'Tester'], ['1. e4 e5', '*', 'Tester', 'Foe4'], ['', '0-1', 'Tester', 'Foe5']];
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
+// Answers for the puzzle page, one per request. Without any, Lichess can't be reached.
+const puzzles = []; let puzzlesAsked = 0;
+const liPuzzle = (id, pgn, solution) => ({ game: { id: 'g' + id, perf: { key: 'rapid', name: 'Rapid' }, rated: true, players: [], pgn, clock: '10+0' }, puzzle: { id, rating: 1432, plays: 10, solution, themes: ['opening'], initialPly: pgn.split(' ').length - 1 } });
+
 let browser, page, base, asked = 0; const errors = [];
 const wait = ms => page.waitForTimeout(ms), text = s => page.locator(s).innerText();
 const shot = async n => { if (process.env.SHOTS) { await mkdir(process.env.SHOTS, { recursive: true }); await wait(250); await page.screenshot({ path: join(process.env.SHOTS, n + '.png') }); } };
@@ -61,6 +65,7 @@ test.before(async () => {
     if (u.includes('lichess.org/oauth')) { const q = new URL(u).searchParams; return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(q.get('redirect_uri') + '?code=abc&state=' + q.get('state'))})</script>` }); }
     if (u.includes('/api/token')) return send({ access_token: 'x' });
     if (u.includes('/api/account')) return send({ username: 'LiTester' });
+    if (u.includes('/api/puzzle/next')) { puzzlesAsked++; const p = puzzles.shift(); return p ? p === 429 ? r.fulfill({ status: 429, headers: cors }) : send(p) : r.abort(); }
     if (u.includes('explorer.')) { asked++; return send({ white: 6000, draws: 1000, black: 3000, moves: new Chess(new URL(u).searchParams.get('fen')).moves().slice(0, 10).map((san, i) => ({ san, white: 300 * (i + 1), draws: 50, black: 150 })) }); }
     return r.abort();
   });
@@ -132,6 +137,22 @@ test('the board can be dragged to another size, which is remembered', async () =
   const small = await width(); assert.ok(small < before - 60, `${before} ${small}`); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await width(), small);
   await page.locator('#grip').dblclick(); assert.equal(await width(), before);
 });
+test('puzzles: from Lichess, a wrong move, a hint, another mate, and the built-in ones', async () => {
+  const on = (s, p) => page.locator(`.pc[data-s=${s}][data-p=${p}]`).waitFor(), move = async u => { await square(u.slice(0, 2)); await square(u.slice(2, 4)); }, arrows = () => page.locator('#arrows line').count();
+  puzzles.push(liPuzzle('legal', 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6', ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5']), liPuzzle('mate', 'e4 e5 Qh5 Nc6 Bc4 Nf6', ['c4f7']), 429);
+  await open('#games'); await page.click('nav a[href="#puzzles"]'); await on('g4', 'bb'); assert.match(await text('#panel'), /white to move/); assert.doesNotMatch(await text('#panel'), /1432/); await shot('puzzles');
+  await move('h2h3'); assert.match(await text('.say'), /not h3/); await on('h2', 'wp'); assert.equal(await arrows(), 0);
+  await page.keyboard.press('h'); assert.equal(await arrows(), 1); await move('f3e5'); await on('d1', 'bb'); assert.equal(await arrows(), 0);
+  await page.keyboard.press('ArrowLeft'); await on('d1', 'wq'); await page.keyboard.press('ArrowRight'); await on('d1', 'bb');
+  await move('c4f7'); await on('e7', 'bk'); await move('c3d5'); assert.match(await text('#panel'), /rating 1432\s+solved/); await shot('puzzles-solved');
+  await page.keyboard.press('Enter'); await on('h5', 'wq'); await move('h5f7'); assert.equal(await text('.say'), 'solved'); assert.equal(puzzlesAsked, 2);
+  await page.click('[data-do=next]'); await page.locator('[data-do=hint]').waitFor(); assert.equal(puzzlesAsked, 3); // too many requests: a built-in one
+  const board = await page.locator('.pc').evaluateAll(l => l.map(e => e.dataset.s + e.dataset.p).sort().join());
+  const p = load('puzzles.json').find(p => new Chess(p.fen).board().flat().filter(Boolean).map(x => x.square + x.color + x.type).sort().join() === board); assert.ok(p);
+  for (const [i, u] of p.moves.entries()) if (i % 2 === 0) { await move(u); await wait(700); }
+  assert.equal(await text('.say'), 'solved'); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.puzzles)), [p.id]);
+  await page.click('[data-do=next]'); await page.locator('[data-do=hint]').waitFor(); assert.equal(puzzlesAsked, 3); // and Lichess is left alone for a minute
+});
 test('Lichess login, statistics and settings', async () => {
   await open('#import'); await page.click('[data-do=login]'); await page.locator('[data-do=logout]').waitFor({ state: 'attached' });
   await open('#study-london-system'); await wait(400); assert.equal(asked, 0); assert.equal(await page.locator('#people').count(), 0); // closed: nothing is asked
@@ -168,7 +189,7 @@ test('minigames: blind guessing', async () => {
 });
 test('nothing sticks out on a phone, and no script errors', async () => {
   await page.setViewportSize({ width: 390, height: 780 });
-  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'settings', 'minigames', 'minigame-blind']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
+  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'settings', 'minigames', 'minigame-blind']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
   await page.click('[data-do=look]'); await shot('phone-blind-look'); await page.locator('#ask').waitFor({ timeout: 8000 }); await shot('phone-blind-ask'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await page.click('[data-piece=none]'); await shot('phone-blind-done');
   assert.deepEqual(errors, []);

@@ -5,6 +5,7 @@ import { $, pages, page, here, go, show, step, board, say } from './ui.js';
 import './studies.js';
 import './flashplay.js';
 import './games.js';
+import './puzzles.js';
 import './minigames.js';
 import './settings.js';
 

@@ -1,5 +1,5 @@
 // Everything that talks to chess.com and Lichess. Runs in the visitor's browser; there is no server.
-import { Chess } from './core.js';
+import { Chess, readPuzzle } from './core.js';
 
 const LI = 'https://lichess.org', CLIENT = 'chesshow.org';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -116,4 +116,18 @@ export async function explorer(fen, rating) {
     cache.set(id, await r.json());
   }
   return cache.get(id);
+}
+
+// One random puzzle, or null if Lichess doesn't give a usable one; the page then has its own.
+let pause = 0, plain = false;
+export async function puzzle() {
+  if (Date.now() < pause) return null;
+  try {
+    const r = await fetch(LI + '/api/puzzle/next', { headers: { Accept: 'application/json', ...(plain ? {} : bearer()) }, signal: AbortSignal.timeout(5000) });
+    if (r.status === 429) pause = Date.now() + 6e4; // Lichess asks to wait a minute
+    if (r.status === 401 || r.status === 403) plain = true; // the login may not cover puzzles: ask without it next time
+    if (!r.ok) return null;
+    const { game, puzzle: p } = await r.json(), q = readPuzzle(game.pgn, p.solution);
+    return q && { ...q, id: String(p.id), rating: Math.round(p.rating) || null };
+  } catch { return null; }
 }

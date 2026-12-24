@@ -179,6 +179,20 @@ export function review(evals, moves, book = 0) {
   return { moves: out, w: side(0), b: side(1) };
 }
 
+/* ---------- puzzles ---------- */
+// game: the moves before the puzzle, as text. uci: your moves and the replies, like e2e4. Returns null if anything is wrong with it.
+export function readPuzzle(game, uci) {
+  try {
+    const g = new Chess(); game.trim().split(/\s+/).forEach(m => g.move(m));
+    const moves = g.history(), side = g.turn(); if (!(uci.length % 2)) return null; // it ends with your move
+    const solution = uci.map((u, i) => {
+      if (i % 2 === 0 && u[4] && u[4] !== 'q') throw 0; // the board always promotes to a queen
+      return g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;
+    });
+    return { moves, side, solution };
+  } catch { return null; }
+}
+
 /* ---------- which openings you play ---------- */
 // Recognizes openings by position, so another move order gives the same name. Making one takes about a second.
 export function openingBook(families) {

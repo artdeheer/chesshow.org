@@ -1,5 +1,5 @@
 // Theme, and moving your progress to another browser.
-import { esc, cfg, saveCfg, prog, saveProg, mini, saveMini, myRating, ratingBy, ratingFrom } from './state.js';
+import { save, esc, cfg, saveCfg, prog, saveProg, mini, saveMini, myRating, ratingBy, ratingFrom } from './state.js';
 import { $, addPage, show, say, messageLine, info } from './ui.js';
 import * as flashplay from './flashplay.js';
 
@@ -38,6 +38,6 @@ addPage('settings', {
   do: {
     export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ progress: prog.s, settings: cfg, minigames: mini })], { type: 'application/json' })); a.download = 'chesshow-progress.json'; a.click(); },
     import() { $('#file').click(); },
-    reset() { if (!confirmReset) { confirmReset = true; return show(); } prog.s = { cards: {}, done: {} }; saveProg(); Object.keys(mini).forEach(k => delete mini[k]); saveMini(); flashplay.reset(); confirmReset = false; say('Progress erased.'); show(); },
+    reset() { if (!confirmReset) { confirmReset = true; return show(); } prog.s = { cards: {}, done: {} }; saveProg(); Object.keys(mini).forEach(k => delete mini[k]); saveMini(); save('puzzles', null); flashplay.reset(); confirmReset = false; say('Progress erased.'); show(); },
   },
 });

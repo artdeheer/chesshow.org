@@ -32,11 +32,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-blo
 }
 .card,[data-view=study] #panel,[data-view=review] #panel{background:var(--bg-alt);border-radius:var(--radius);padding:16px 18px}.card{padding-top:8px}[data-view=review] #panel{gap:10px}[data-view=review] .head{min-height:36px}[data-view=review] .tool{min-height:36px}
 [data-view=study] #panel button:not(.go),[data-view=review] #panel button:not(.go){--bg-alt:var(--bg)}
-[data-view=play] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),var(--board-size));margin:auto}
+[data-view=play] #play,[data-view=puzzles] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),var(--board-size));margin:auto}
 /* drag this corner to resize the board */
 #stage{position:relative}#grip{position:absolute;right:-9px;bottom:-9px;width:22px;height:22px;z-index:6;cursor:nwse-resize;touch-action:none;opacity:.55;background:linear-gradient(135deg,transparent 58%,var(--text-soft) 58% 66%,transparent 66% 76%,var(--text-soft) 76% 84%,transparent 84%)}#grip:hover{opacity:1}@media(max-width:859px){#grip{display:none}}
-[data-view=play] #eval{display:none}[data-view=play] #stage{grid-template-columns:minmax(0,1fr)}
-[data-view=play] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}
+[data-view=play] #eval,[data-view=puzzles] #eval{display:none}[data-view=play] #stage,[data-view=puzzles] #stage{grid-template-columns:minmax(0,1fr)}
+[data-view=play] #panel,[data-view=puzzles] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}
 /* who is ahead: White fills from White's side */
 #eval{position:relative;background:var(--side-black);border-radius:4px;overflow:hidden}
 #eval i{position:absolute;inset:auto 0 0;height:var(--white,50%);background:var(--side-white);transition:height .3s}#eval.flip i{inset:0 0 auto}
@@ -135,7 +135,7 @@ button.game{flex:1;display:grid;grid-template-columns:20px minmax(0,1.7fr) minma
 .pop .pick{display:grid;margin:0!important}.pop .pick+.pick{border-top:1px solid var(--bg);padding-top:4px}.pop button{justify-content:flex-start;min-height:38px}
 progress{width:100%;height:6px;accent-color:var(--accent)}
 #fileWarn{padding:16px;max-width:60ch;margin:auto}code{background:var(--bg-alt);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
-@media(max-width:560px){.nav:has(.eng){flex-wrap:wrap}.nav .eng{order:3;flex-basis:100%}main{padding-inline:14px}header{padding:12px 14px 16px}nav{margin-inline:-8px}nav a{padding:10px 8px}nav .sub{padding:2px 8px}.item{padding-inline:8px}ul{margin-inline:-8px}[data-view=play] #play{max-width:min(100%,calc(100dvh - 330px))}.words{font-size:var(--size)}#under{padding-left:0}.card,[data-view=study] #panel,[data-view=review] #panel{padding:14px}.card ul{margin:0 -14px}button.game{padding-inline:14px;gap:10px;grid-template-columns:20px minmax(0,1fr) auto 22px}.what span{display:none}}
+@media(max-width:560px){.nav:has(.eng){flex-wrap:wrap}.nav .eng{order:3;flex-basis:100%}main{padding-inline:14px}header{padding:12px 14px 16px}nav{margin-inline:-8px}nav a{padding:10px 8px}nav .sub{padding:2px 8px}.item{padding-inline:8px}ul{margin-inline:-8px}[data-view=play] #play,[data-view=puzzles] #play{max-width:min(100%,calc(100dvh - 330px))}.words{font-size:var(--size)}#under{padding-left:0}.card,[data-view=study] #panel,[data-view=review] #panel{padding:14px}.card ul{margin:0 -14px}button.game{padding-inline:14px;gap:10px;grid-template-columns:20px minmax(0,1fr) auto 22px}.what span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 [data-view=study] #under>p{font-size:var(--size-small);line-height:1.5}[data-view=study] .moves button{min-height:28px}
 /* minigames */
