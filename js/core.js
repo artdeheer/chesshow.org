@@ -1,5 +1,6 @@
 // Logic without any page code, so that it can be tested in Node.
 import { Chess } from '../vendor/chess.js';
+import { FIRST_LINES } from '../data/first-lines.js';
 export { Chess };
 
 export const key = fen => fen.split(' ').slice(0, 4).join(' ');
@@ -93,7 +94,8 @@ export function openingStudy(f) {
   const id = slug(f.t), short = f.v.reduce((a, b) => b[2].split(' ').length < a[2].split(' ').length ? b : a)[2].split(' ');
   const st = { id, t: f.t, side: short.length % 2 ? 'w' : 'b', stem: short, lines: [] }; // whoever made the defining move
   for (const [n, m] of best) st.lines.push({ id: slug(n) || 'main', t: n || 'Main line', m: m.split(' '), small: !main.has(n) });
-  st.lines.sort((a, b) => a.small - b.small || a.t.localeCompare(b.t));
+  const first = l => !l.small && l.t === FIRST_LINES[f.t];
+  st.lines.sort((a, b) => a.small - b.small || first(b) - first(a) || a.t.localeCompare(b.t));
   return st;
 }
 // The positions you have to answer depend on your colour, and here also on the line you're in.

@@ -1,0 +1,33 @@
+// The line that comes first in a study, and that flashplay starts with until someone picks another one.
+// Chosen by hand for well-known openings; without an entry it's the first main line in alphabetical order.
+// Left the opening, right one of its main lines, both written as in openings.json. `npm test` checks that they exist.
+export const FIRST_LINES = {
+  'Alekhine Defense': 'Modern Variation',
+  'Benoni Defense': 'Classical Variation',
+  "Bishop's Opening": 'Berlin Defense',
+  'Caro-Kann Defense': 'Classical Variation',
+  'Dutch Defense': 'Leningrad Variation',
+  'English Opening': 'Symmetrical Variation',
+  'Four Knights Game': 'Spanish Variation',
+  'French Defense': 'Classical Variation',
+  'Grünfeld Defense': 'Exchange Variation',
+  'Italian Game': 'Classical Variation',
+  "King's Gambit Accepted": 'Kieseritzky Gambit',
+  "King's Indian Defense": 'Orthodox Variation',
+  'Modern Defense': 'Two Knights Variation',
+  'Nimzo-Indian Defense': 'Normal Variation',
+  'Philidor Defense': 'Exchange Variation',
+  'Pirc Defense': 'Classical Variation',
+  "Queen's Gambit Accepted": 'Classical Defense',
+  "Queen's Gambit Declined": 'Orthodox Defense',
+  "Queen's Indian Defense": 'Classical Variation',
+  "Queen's Pawn Game": 'Colle System',
+  'Ruy Lopez': 'Closed',
+  'Scandinavian Defense': 'Classical Variation',
+  'Scotch Game': 'Classical Variation',
+  'Semi-Slav Defense': 'Meran Variation',
+  'Sicilian Defense': 'Najdorf Variation',
+  'Slav Defense': 'Czech Variation',
+  'Trompowsky Attack': 'Classical Defense',
+  'Vienna Game': 'Vienna Gambit',
+};

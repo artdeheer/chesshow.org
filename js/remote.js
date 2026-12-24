@@ -104,7 +104,7 @@ const slugless = s => 'pgn:' + s;
 // Real move statistics around a rating. Lichess requires a login for this since 2026.
 const cache = new Map();
 const groups = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
-const around = rating => { const i = Math.max(0, groups.findLastIndex(g => g <= rating)); return [groups[i], groups[i + 1]].filter(Boolean).join(','); };
+export const around = rating => { const i = Math.max(0, groups.findLastIndex(g => g <= rating)); return [groups[i], groups[i + 1]].filter(Boolean).join(','); };
 export const explored = (fen, rating) => cache.get(around(rating) + fen); // what was already asked, or undefined
 export async function explorer(fen, rating) {
   if (!auth()) return null;

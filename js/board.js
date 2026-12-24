@@ -74,10 +74,11 @@ export class Board {
     this.arEl.innerHTML = this.arrows.map(a => {
       const [x1, y1] = this.xy(a.from).map(v => v + .5), [x2, y2] = this.xy(a.to).map(v => v + .5);
       const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
-      const bx = x2 - ux * .42, by = y2 - uy * .42;
-      return `<g class="${a.cls || ''}"><line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width=".17"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * .27} ${by + ux * .27}L${bx + uy * .27} ${by - ux * .27}Z"/></g>`;
+      const bx = x2 - ux * .42, by = y2 - uy * .42, w = a.w ?? .17, h = w / 2 + .185; // w: thickness, o: opacity
+      return `<g class="${a.cls || ''}"${a.san ? ` data-arrow="${a.san}"` : ''} opacity="${a.o ?? 1}"><line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width="${w}"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * h} ${by + ux * h}L${bx + uy * h} ${by - ux * h}Z"/></g>`;
     }).join('');
   }
+  point(arrows) { this.arrows = arrows; this.marks(); } // only other arrows; a piece you picked up stays picked up
   bad(sq) { this.sq(sq).classList.add('bad'); setTimeout(() => this.sq(sq).classList.remove('bad'), 700); }
   flip() { this.flipped = !this.flipped; this.drawSquares(); this.place(); this.marks(); }
   orient(flipped) { if (this.flipped !== flipped) this.flip(); }

@@ -2,7 +2,7 @@
 import { PIECES } from './pieces.js';
 import { randomLayout, askSquare, SECONDS, SQUARES } from './blind.js';
 import { mini, saveMini } from './state.js';
-import { $, addPage, show, board } from './ui.js';
+import { $, addPage, show, board, backButton } from './ui.js';
 
 /* ---------- list ---------- */
 const BLIND_KNIGHT = `<svg viewBox="3 3 42 39" aria-hidden="true"><clipPath id="head"><path d="M22 10C32.5 11 38.5 18 38 39L15 39C15 30 25 32.5 23 18L24 18C24.4 20.9 18.5 25.4 16 27C13 29 13.2 31.3 11 31C10 30 12.4 28 11 28C10 28 11.2 29.2 10 30C9 30 6 31 6 26C6 24 12 14 12 14C12 14 13.9 12.1 14 10.5C13.3 9.5 13.5 8.5 13.5 7.5C14.5 6.5 16.5 10 16.5 10L18.5 10C18.5 10 19.3 8 21 7C22 7 22 10 22 10Z"/></clipPath><path fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M22 10C32.5 11 38.5 18 38 39L15 39C15 30 25 32.5 23 18L24 18C24.4 20.9 18.5 25.4 16 27C13 29 13.2 31.3 11 31C10 30 12.4 28 11 28C10 28 11.2 29.2 10 30C9 30 6 31 6 26C6 24 12 14 12 14C12 14 13.9 12.1 14 10.5C13.3 9.5 13.5 8.5 13.5 7.5C14.5 6.5 16.5 10 16.5 10L18.5 10C18.5 10 19.3 8 21 7C22 7 22 10 22 10Z"/><g class="fold"><path class="gap" clip-path="url(#head)" d="M5 16.2Q20 13 40 17.6"/><path clip-path="url(#head)" d="M5 16.2Q20 13 40 17.6"/><path class="tail" d="M34.5 17Q39 11.5 43 13.5M34.5 17Q39 17.5 42 22"/></g></svg>`;
@@ -44,7 +44,7 @@ const STEPS = {
 
 addPage('minigame-blind', {
   tab: 'minigames', side: () => 'w', enter: stop, leave: stop,
-  top: () => '<button class="bare" data-go="#minigames">‹ minigames</button>',
+  top: () => backButton('minigames', 'data-go="#minigames"'),
   panel: () => `${STEPS[R.step]()}${R.step === 'start' ? '' : `<p class="soft streak">streak ${streak} · best ${mini.blind || 0}</p>`}`,
   after() {
     const marked = R.step === 'ask' || R.step === 'done';

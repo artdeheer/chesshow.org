@@ -3,7 +3,7 @@ import { Chess, review, winPct, numbered, isBad, isKey, openingStats } from './c
 import * as remote from './remote.js';
 import * as engine from './engine.js';
 import { esc, many, LONDON, cfg, saveCfg, save, db, setGames, opening } from './state.js';
-import { $, addPage, here, go, show, step, at, arrowOf, setEval, moveList, say, messageLine, board, icon, iconButton } from './ui.js';
+import { $, addPage, here, go, show, step, at, arrowOf, setEval, moveList, say, messageLine, board, icon, iconButton, stepBar } from './ui.js';
 import { openAnalysis } from './studies.js';
 import { peopleOpen, peopleButton, peopleBox, togglePeople, loadPeople } from './people.js';
 
@@ -96,10 +96,10 @@ const tip = m => m.best && m.best !== m.san && (isBad(m.kind) || R.tip === R.ply
 // Goes to the first such move after `from`, and starts again at the beginning after the last one.
 function jump(such, from = R.ply) { const l = R.r.moves.map((x, i) => such(x) ? i + 1 : 0).filter(Boolean); if (l.length) step(l.find(p => p > from) || l[0]); return l.length; }
 function reviewPanel() {
-  const { g, r } = R, me = g.side, keys = `<div class="keys"><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div>`;
-  const head = `<div class="head"><button class="tool" data-go="#games" aria-label="back to games" title="back to games">‹</button><h2>game review</h2>${/^https:/.test(g.url) ? `<a class="soft" href="${esc(g.url)}" target="_blank" rel="noopener">original</a>` : ''}</div>`;
+  const { g, r } = R, me = g.side;
+  const head = `<div class="head"><button class="press back" data-go="#games" aria-label="back to games">${icon('left')}</button><h2>game review</h2>${/^https:/.test(g.url) ? `<a class="soft" href="${esc(g.url)}" target="_blank" rel="noopener">original</a>` : ''}</div>`;
   if (R.fail) return head + '<p class="err">The engine couldn\'t start in this browser.</p>';
-  if (!r) return `${head}<div class="stack"><progress id="prog" max="${R.moves.length + 1}" value="${R.evals.length}"></progress><p class="soft" id="pn">analyzing</p></div>${moveList(R, () => '', 'whole')}${keys}`;
+  if (!r) return `${head}<div class="stack"><progress id="prog" max="${R.moves.length + 1}" value="${R.evals.length}"></progress><p class="soft" id="pn">analyzing</p></div>${moveList(R, () => '', 'whole')}`;
   const m = R.ply ? r.moves[R.ply - 1] : null, word = (k, t) => `<span class="k ${k}">${t}</span>`;
   const line = k => { const n = r.w[k] + r.b[k]; return `<button class="kind" data-kind="${k}" aria-pressed="${R.kind === k}"${n ? '' : ' disabled'} title="${n ? 'go to the first one' : 'none in this game'}">${word(k, k)}<span class="k ${k}">${r[me][k]}</span>${sign(k)}<span class="k ${k}">${r[other(me)][k]}</span></button>`; };
   const row = (t, f) => `<span>${t}</span>${f(r[me])}<i></i>${f(r[other(me)])}`;
@@ -110,7 +110,7 @@ function reviewPanel() {
     ${['brilliant', 'great', 'best', 'mistake', 'blunder'].map(line).join('')}${openKinds ? ['excellent', 'good', 'book', 'inaccuracy', 'miss'].map(line).join('') : ''}</div>`}
   <div class="tools">${peopleButton()}${peopleOpen() ? '' : `<button class="unfold" data-do="kinds" aria-expanded="${openKinds}" aria-label="${openKinds ? 'fewer' : 'all'} kinds of moves">${icon('down')}</button>`}</div>
   <div class="next"><button class="go" data-do="moment">next key moment</button>${R.kind ? `<button class="go kind-next ${R.kind}" data-do="nextKind" aria-label="next ${R.kind} move">next ${sign(R.kind)}</button>` : ''}</div>
-  ${moveList(R, i => 'k ' + r.moves[i].kind, 'whole')}${keys}`;
+  ${moveList(R, i => 'k ' + r.moves[i].kind, 'whole')}`;
 }
 function graph() {
   const s = $('#graph'); if (!s || !R.r) return;
@@ -162,7 +162,7 @@ addPage('import', {
 });
 addPage('review', {
   tab: 'games', ready: () => !!R, cur: () => R, side: () => R.g.side,
-  above: () => bar(true), under: () => bar(false), panel: reviewPanel,
+  above: () => bar(true), under: () => bar(false) + stepBar(), panel: reviewPanel,
   after() {
     graph(); loadPeople(at(R).fen()); const e = R.evals[R.ply]; if (e) setEval(e[0]);
     const l = $('.whole'), c = l?.querySelector('[aria-current]'); if (l) l.scrollTop = c ? c.offsetTop - l.offsetTop - l.clientHeight / 2 : 0;

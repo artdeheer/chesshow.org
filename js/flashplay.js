@@ -2,11 +2,11 @@
 import { key, judge, pick, startAt } from './core.js';
 import * as engine from './engine.js';
 import { esc, sel, prog, saveProg } from './state.js';
-import { addPage, here, go, show, draw, at, board, arrowOf } from './ui.js';
+import { addPage, here, go, show, draw, at, board, arrowOf, toolbar, backButton } from './ui.js';
 import { openAnalysis, openLines } from './studies.js';
 
 // { st, line, moves, ply, book, ... }: book is true as long as the position is in the line,
-// wrong holds the half-moves you got wrong, wait is true while the other side is to move.
+// wrong holds the half-moves you got wrong, free the ones you played after the line and can take back, wait is true while the other side is to move.
 let Q = null;
 export const reset = () => { clearTimeout(Q?.timer); Q = null; };
 export const start = id => { reset(); go('#play-' + id); };
@@ -18,7 +18,7 @@ function deal(st) {
   if (!l) { Q = { st, line: null, moves: [], ply: 0 }; return go('#play-' + st.id); }
   const i = startAt(prog, l, now, { weak, last: last?.line === l ? last.i : null });
   const start = l.cards.length ? i * 2 + (st.side === 'w' ? 0 : 1) : l.m.length;
-  Q = { st, line: l, i, moves: l.m.slice(0, start), ply: Math.min(start, l.m.length), book: l.cards.length > 0, wrong: new Set(), tries: 0, wait: false, over: false, said: '', note: '', best: null };
+  Q = { st, line: l, i, moves: l.m.slice(0, start), ply: Math.min(start, l.m.length), book: l.cards.length > 0, wrong: new Set(), free: [], tries: 0, wait: false, over: false, said: '', note: '', best: null };
   if (!Q.book) resume();
   go('#play-' + st.id);
 }
@@ -65,13 +65,13 @@ async function computer(known) {
 }
 function think() { const q = Q, n = q.moves.length; q.best = null; q.pre = engine.analyse(at(q).fen(), { ms: 900, lines: 1 }).then(r => { if (r && Q === q && q.moves.length === n) { q.best = r[0]; if (q.hint === n && here().name === 'play') draw(); } return r?.[0]; }); q.pre.catch(lost); }
 async function answerFree(m) {
-  const q = Q, n = q.moves.length; q.wait = true; q.note = q.said = ''; q.can = null; push(m.san); show();
+  const q = Q, n = q.moves.length; q.wait = true; q.note = q.said = ''; q.free.push(n); push(m.san); show();
   try {
     const before = q.best || await q.pre; if (Q !== q || q.moves.length !== n + 1) return; const g = at(q);
     if (g.isGameOver()) { q.over = true; q.wait = false; q.note = g.isCheckmate() ? 'Checkmate. Well played.' : 'Draw.'; return show(); }
     const r = (await engine.analyse(g.fen(), { ms: 700, lines: 1 }))?.[0]; if (!r || Q !== q || q.moves.length !== n + 1) return;
     const loss = before && before[1][0] !== m.san ? (cap(before[0]) - cap(r[0])) / 100 * (q.st.side === 'w' ? 1 : -1) : 0;
-    if (loss >= .8) { q.wrong.add(n); q.said = `${m.san} costs you about ${loss.toFixed(1)} pawns. Better was ${before[1][0]}.`; q.can = n; }
+    if (loss >= .8) { q.wrong.add(n); q.said = `${m.san} costs you about ${loss.toFixed(1)} pawns. Better was ${before[1][0]}.`; }
     else q.note = loss >= .35 ? `Playable. ${before[1][0]} was a bit better.` : 'Good move.';
     computer(r);
   } catch { lost(); }
@@ -85,15 +85,18 @@ function playPanel() {
   const mine = !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
   const text = Q.said || Q.note || (Q.over ? 'End of this position.' : mine ? 'Your move.' : '');
   return `<div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
-  <p class="say ${Q.said ? 'err' : Q.note ? '' : 'soft'}" aria-live="polite">${esc(text)}</p>
-  <div class="row mid"><button class="go" data-do="next" title="enter">next position</button><button data-do="analyze" title="a">analyze</button>${Q.can != null && mine ? '<button data-do="takeback">take back</button>' : mine ? '<button class="bare" data-do="hint" title="h">hint</button>' : ''}</div>`;
+  <p class="say ${Q.said ? 'err' : Q.note ? '' : 'soft'}" aria-live="polite">${esc(text)}</p>`;
+}
+function tools() {
+  const mine = Q.line && !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
+  return toolbar({ hint: mine ? '' : Q.over || !Q.line ? 'off' : 'wait', analyze: Q.line ? '' : 'off', takeback: !Q.free?.length ? 'off' : Q.wait ? 'wait' : '' }, 'next');
 }
 
 addPage('play', {
   tab: 'studies', path: true, quietSteps: true, cur: () => Q, side: st => st.side,
   open(st) { if (Q?.st.id !== st.id) { deal(st); return true; } },
-  top: st => `<div class="nav"><button class="bare" data-do="lines">‹ ${esc(st.t)}</button><span class="soft">${Q.line ? esc(Q.line.t) : ''}</span></div>`,
-  panel: playPanel, move: answer,
+  top: st => `<div class="crumbs">${backButton(esc(st.t), 'data-do="lines"')}<span class="soft">${Q.line ? esc(Q.line.t) : ''}</span></div>`,
+  under: tools, panel: playPanel, move: answer,
   mine: (g, live) => live && !Q.wait && !Q.over && !!Q.line && g.turn() === Q.st.side,
   arrows(g, live) {
     if (!this.mine(g, live)) return []; const fen = g.fen(), s = Q.line.m[Q.ply];
@@ -115,6 +118,6 @@ addPage('play', {
       if (Q.book) { const k = card(Q.line.m[Q.ply], at(Q).fen()); if (!Q.tries) { prog.answer(k, false, Date.now()); saveProg(); } Q.tries = Math.max(1, Q.tries); Q.wrong.add(Q.ply); }
       Q.hint = Q.ply; show();
     },
-    takeback() { engine.stop(); Q.moves = Q.moves.slice(0, Q.can); Q.ply = Q.moves.length; Q.wait = Q.over = false; Q.said = Q.note = ''; Q.can = null; think(); show(); },
+    takeback() { if (!Q?.free?.length || Q.wait) return; engine.stop(); Q.moves = Q.moves.slice(0, Q.free.pop()); Q.ply = Q.moves.length; Q.wait = Q.over = false; Q.said = Q.note = ''; think(); show(); },
   },
 });

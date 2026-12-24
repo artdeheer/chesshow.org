@@ -3,13 +3,14 @@
 
    A theme is one :root[data-theme=...] block. To add one, copy a block, give it a name, and add that name
    to THEMES in js/settings.js. The colours follow Monkeytype's "serika" themes, the shapes are like chess.com's. */
-@import url('https://fonts.googleapis.com/css2?family=Bungee&family=Lexend+Deca&family=Roboto+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap');
 
 :root {
   /* type */
   --font: 'Roboto Mono', ui-monospace, monospace;
   --font-title: 'Lexend Deca', sans-serif;
-  --font-game: 'Bungee', 'Lexend Deca', sans-serif; /* minigames, always in capitals */
+  --font-game: var(--font-title); /* minigames, always in capitals */
+  --space-game: .06em;             /* between those capitals */
   --size: 16px;
   --size-small: 14px;
   --size-tiny: 12px;     /* board letters, marks */
@@ -21,12 +22,17 @@
 
   /* shape and space */
   --radius: 8px;
+  --radius-in: 6px;     /* a button inside another shape, the name of an icon */
   --radius-board: 4px;
   --edge: inset 0 -3px 0 #0004;  /* the darker bottom edge of buttons; none makes them flat */
   --shadow: 0 6px 24px #0008;    /* under the filter */
   --shadow-mark: 0 1px 3px #0006;
   --gap: 24px;          /* between parts of a page */
   --gap-big: 20px;      /* between sections */
+  --tool: 46px;         /* icon buttons under the board */
+  --tool-phone: 58px;   /* the same on a phone, with a word under the icon */
+  --tool-icon: 23px;
+  --dimmed: .35;        /* buttons that can't be used now */
   --bar: 72px;          /* height of the top bar */
   --page: 1320px;       /* widest page */
   --board-size: 560px;  /* the board until someone drags it to another size */
@@ -38,6 +44,7 @@
   --board-hint: #0006;       /* dots on squares you can go to */
   --board-label: #2c2e31;
   --arrow: #b8860b;
+  --arrow-engine: #5b8fd0;   /* the engine's moves, where nobody's games are known */
 
   /* evaluation bar, graph and win/draw/loss bars */
   --side-white: #f1f0ea;

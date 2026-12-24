@@ -1,5 +1,6 @@
 // Data and settings that every page shares. Nothing here draws anything.
 import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, selection, slug, toLichess } from './core.js';
+import { openingNames } from './explore.js';
 import * as remote from './remote.js';
 
 export const { read, save } = remote.store;
@@ -47,6 +48,9 @@ export function choose(st, change) { // the first main line is what you get with
   else cfg.sel[st.id] = { ...(usual ? {} : { lines: lines.map(l => l.id) }), any: s.any, weak: s.weak };
   saveCfg();
 }
+
+let namer;
+export const openingName = moves => (namer ??= openingNames(names))(moves); // with the variation; see explore.js
 
 /* ---------- games ---------- */
 let book;

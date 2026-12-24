@@ -24,9 +24,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-blo
 #stage{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px}
 @media(min-width:860px){
   /* the board is as large as the height allows, after the bar and what stands above and below it; the panel gets the rest */
-  [data-view=study] main,[data-view=review] main{--under:72px;justify-content:center;grid-template-columns:minmax(0,min(var(--board-size),calc(100dvh - var(--bar) - 6px - var(--under)))) minmax(290px,400px);gap:12px 24px;align-items:start;padding-bottom:16px}[data-view=study] main{--under:164px}
+  [data-view=study] main,[data-view=review] main{--under:94px;justify-content:center;grid-template-columns:minmax(0,min(var(--board-size),calc(100dvh - var(--bar) - 6px - var(--under)))) minmax(290px,400px);gap:12px 24px;align-items:start;padding-bottom:16px}[data-view=study] main{--under:164px}
   #panel:has(#games){grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:24px 40px}#panel:has(#games)>:not(#games,#openings){grid-column:1/-1}
-  [data-view=study] #panel,[data-view=review] #panel{position:sticky;top:14px;max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}[data-view=review] #panel{display:flex;flex-direction:column;height:min(calc(100dvh - var(--bar) - 30px),max(712px,calc(var(--board-size) + 60px)))}.whole{flex:1 0 96px}.keys{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;z-index:1}
+  [data-view=study] #panel,[data-view=review] #panel{position:sticky;top:14px;max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}[data-view=review] #panel{display:flex;flex-direction:column;height:min(calc(100dvh - var(--bar) - 30px),max(712px,calc(var(--board-size) + 60px)))}.whole{flex:1 0 96px}
   [data-view=study] #top,[data-view=review] #top{grid-column:1/-1}
   [data-view=study] #play,[data-view=review] #play{position:sticky;top:14px}
 }
@@ -36,7 +36,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-blo
 /* drag this corner to resize the board */
 #stage{position:relative}#grip{position:absolute;right:-9px;bottom:-9px;width:22px;height:22px;z-index:6;cursor:nwse-resize;touch-action:none;opacity:.55;background:linear-gradient(135deg,transparent 58%,var(--text-soft) 58% 66%,transparent 66% 76%,var(--text-soft) 76% 84%,transparent 84%)}#grip:hover{opacity:1}@media(max-width:859px){#grip{display:none}}
 [data-view=play] #eval,[data-view=puzzles] #eval{display:none}[data-view=play] #stage,[data-view=puzzles] #stage{grid-template-columns:minmax(0,1fr)}
-[data-view=play] #panel,[data-view=puzzles] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}
+[data-view=play] #panel,[data-view=puzzles] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}[data-view=play] #under,[data-view=puzzles] #under{padding-left:0}
 /* who is ahead: White fills from White's side */
 #eval{position:relative;background:var(--side-black);border-radius:4px;overflow:hidden}
 #eval i{position:absolute;inset:auto 0 0;height:var(--white,50%);background:var(--side-white);transition:height .3s}#eval.flip i{inset:0 0 auto}
@@ -58,13 +58,13 @@ button,.btn{min-height:44px;padding:8px 16px;border:0;background:var(--bg-alt);c
 button:hover,.btn:hover{background:var(--text);color:var(--bg)}
 button.go{background:var(--accent);color:var(--on-accent);font:var(--weight-strong) var(--size)/1.2 var(--font);padding:12px 24px;box-shadow:var(--edge)}button.go:hover{background:var(--accent);filter:brightness(1.1);color:var(--on-accent)}
 button.bare{background:none;color:var(--text-soft);padding-inline:12px}button.bare:hover{color:var(--text)}button.bare.err{color:var(--error)}button.bare.err:hover{color:var(--text)}
-button:disabled{opacity:.35;cursor:default}
+button:disabled,[data-state=off]{opacity:var(--dimmed);cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stack{display:grid;gap:12px}.fit{width:fit-content}.bare.fit{margin-left:-12px}.mid{justify-content:center}
 .soft{color:var(--text-soft)}.good{color:var(--accent)}.err{color:var(--error)}
 .nav{display:flex;justify-content:space-between;align-items:center;gap:8px}.nav p{font-size:var(--size-big);color:var(--accent);min-width:4ch}
 
-.nav .eng{flex:1;font-size:var(--size-small);color:var(--text-soft)}.nav>div{flex:none}.nav button{background:none;color:var(--text-soft);min-width:44px;padding:4px 10px;font-size:var(--size-big)}.nav button:hover{color:var(--text)}[data-view=play] .nav button{font-size:var(--size)}.stack .pick,div>.pick{margin-left:-12px}.row .pick{margin-left:0}
+.nav .eng{flex:1;min-width:0;font-size:var(--size-small);color:var(--text-soft)}.nav>div{flex:none}.stack .pick,div>.pick{margin-left:-12px}.row .pick{margin-left:0}
 .eng{font-size:var(--size-small);color:var(--text-soft);min-height:1.6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .words{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px;font-size:var(--size-big);min-height:1.55em}
 .words span{color:var(--text-soft)}.words .w{color:var(--text)}.words .x{color:var(--error)}
@@ -114,13 +114,31 @@ button.kind{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-it
 #badge{position:absolute;translate:-58% -42%;z-index:5;width:7%;height:7%;min-width:24px;min-height:24px;pointer-events:none;box-shadow:0 0 0 2px var(--on-mark),var(--shadow-mark)}
 [data-view=review] .say{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:var(--radius);padding:12px 14px;min-height:64px;flex:none;font-size:var(--size-small);line-height:1.4}
 .whole{height:190px;overflow:auto;border-top:1px solid var(--bg);padding-top:6px;align-content:flex-start}.whole button{font-weight:var(--weight-strong)}
-.keys{background:var(--bg-alt);display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.keys button{font-size:var(--size-big);padding:6px;box-shadow:var(--edge)}
 .tools{flex:none;display:flex;justify-content:space-between;align-items:center;min-height:32px}.unfold{background:none!important;min-height:32px;width:44px;padding:0;color:var(--text-soft)}.unfold:hover{color:var(--text)}.unfold[aria-expanded=true] svg{rotate:180deg}
 /* players: a white or black square and the name */
 .pl{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl::before{content:"";width:11px;height:11px;margin-left:1px;border-radius:2px;flex:none;background:var(--side-white);box-shadow:0 0 0 1px var(--text-soft)}.pl.b::before{background:var(--side-black)}
 .name{overflow:hidden;text-overflow:ellipsis}.pl small{flex:none}
 .pl small,.what small{color:var(--text-soft);font-size:var(--size-small)}
 .who{padding:0 0 8px 24px;font-weight:var(--weight-strong);max-width:none}.who .soft{margin-left:auto}#under .who{padding:0}
+/* the toolbar under the board, as wide as the board itself */
+button.press{gap:8px;box-shadow:var(--edge)}button.back{width:fit-content;max-width:100%;padding:6px 14px 8px 10px}.back .icon{width:16px;height:16px;flex:none}.back span,.crumbs>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.head .back{width:36px;min-height:36px;padding:0 0 2px;margin-right:8px}
+.crumbs{display:flex;justify-content:space-between;align-items:center;gap:16px}.crumbs>span{flex:0 1 auto}.crumbs .back{flex:0 1 auto}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:round(down,100%,8px)}
+.toolbar .press{position:relative;width:var(--tool);height:var(--tool);padding:0 0 2px}.toolbar .press:hover{background:var(--bg-alt);color:var(--accent)}.toolbar .press .icon{width:var(--tool-icon);height:var(--tool-icon)}.toolbar small{display:none}.toolbar [data-state=off]:hover{color:inherit}
+.toolbar .go{margin-left:auto;gap:8px;min-height:var(--tool);padding:10px 18px 12px}.toolbar .go .icon{width:18px;height:18px}
+.toolbar .press::after{content:attr(aria-label);display:none;position:absolute;top:calc(100% + 8px);left:50%;translate:-50%;z-index:9;padding:2px 9px;border-radius:var(--radius-in);background:var(--text);color:var(--bg);font-size:var(--size-small);white-space:nowrap;pointer-events:none}
+.toolbar .press:focus-visible::after{display:block}@media(hover:hover){.toolbar .press:hover::after{display:block}}
+/* above the buttons in a review, so that the page doesn't grow */
+.steps .press::after{top:auto;bottom:calc(100% + 8px)}.steps .press:last-child::after{left:auto;right:0;translate:none}
+[data-view=puzzles] #above{display:grid;gap:4px;margin-bottom:14px;text-align:center;justify-items:center}[data-view=puzzles] #above p{height:1.55em;min-height:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-view=review] #under{display:flex;align-items:center;gap:16px}[data-view=review] #under .who{flex:1 0 auto;max-width:50%}.nav .steps{flex:0 0 254px;--tool:40px}.steps{flex:0 1 254px;flex-wrap:nowrap;gap:6px}.steps .press{flex:1}
+@media(max-width:560px){
+  .toolbar:not(.steps) .press{flex:1;height:var(--tool-phone);flex-direction:column;gap:2px}.toolbar:not(.steps) small{display:block;font-size:var(--size-tiny);line-height:1.3;color:var(--text-soft)}.toolbar:not(.steps) .press::after{content:none}.toolbar .go{width:100%;margin:0}
+  [data-view=review] #under{display:grid;gap:8px}[data-view=review] #under .who{max-width:none}.joined button{flex:1 1 auto}
+}
+/* choices as joined buttons, the chosen one filled */
+.joined{display:flex;flex-wrap:wrap;gap:4px;width:fit-content;padding:4px;border-radius:var(--radius);background:var(--bg-alt)}.joined button{gap:8px;min-height:38px;padding:4px 14px;border-radius:var(--radius-in);background:none;color:var(--text-soft)}.joined button:hover{color:var(--text)}.joined button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}.joined .icon,.row .press .icon{width:18px;height:18px}
+button.danger{margin-left:auto;background:none;color:var(--error);box-shadow:inset 0 0 0 1px var(--error)}button.danger:hover{background:var(--error);color:var(--bg)}
 /* games and openings */
 .icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 .head{flex:none;display:flex;align-items:center;gap:4px;min-height:44px}.head>:is(h2,h3){flex:1}.head h2{font-size:var(--size-big)}
@@ -148,7 +166,7 @@ progress{width:100%;height:6px;accent-color:var(--accent)}
 .item[aria-pressed=true]{color:var(--accent)}.item[aria-pressed=true]::after{content:"\2713"}
 @media(max-width:560px){.item .both{flex-direction:column;gap:0}.item .chosen{flex:none;width:100%;min-width:0;font-size:var(--size-small)}.study>.item{gap:6px}.lines{padding-left:18px}.lines .row{gap:0}.lines .row .bare{padding-inline:8px}.lines small{padding-right:8px}.lines label.check,.lines summary{margin-left:8px}}
 /* minigames: capitals in their own font. class san keeps chess moves as they are, since b and B mean different things */
-[data-view=minigames] #panel,[data-view^=minigame-] :is(#panel,#top),[data-view^=minigame-] :is(#panel,#top) button{font-family:var(--font-game);font-weight:400;text-transform:uppercase}[data-view^=minigame] .san{font-family:var(--font);text-transform:none}[data-view=minigames] .card b{font-weight:400;font-size:1.15em}
+[data-view=minigames] #panel,[data-view=minigames] #panel button,[data-view^=minigame-] :is(#panel,#top),[data-view^=minigame-] :is(#panel,#top) button{font-family:var(--font-game);font-weight:var(--weight-strong);letter-spacing:var(--space-game);text-transform:uppercase}[data-view^=minigame] .san{font-family:var(--font);letter-spacing:0;text-transform:none}[data-view=minigames] .card b{font-size:1.1em}[data-view^=minigame-] #panel .none{letter-spacing:0}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}.cards li{display:flex}
 button.card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;padding:24px 16px;border-radius:var(--radius);background:var(--bg-alt);box-shadow:var(--edge);color:var(--text);transition:transform .1s}button.card svg{width:104px;height:96px;margin-bottom:8px}.card b{font-weight:var(--weight-strong)}.card span{color:var(--text-soft);font-size:var(--size-small)}
 button.card:hover{background:var(--bg-alt);color:var(--accent);transform:translateY(-2px)}button.card:active{transform:translateY(2px);box-shadow:none}
@@ -165,3 +183,21 @@ button.card:hover{background:var(--bg-alt);color:var(--accent);transform:transla
 /* a small i that explains something */
 .note{position:relative;width:fit-content;gap:0;flex-wrap:nowrap}.info{display:flex;flex:none}.info button{min-height:36px;padding:0 8px;background:none;color:var(--text-soft)}.info button:hover,.info:focus-within button{color:var(--accent)}
 .info>span{visibility:hidden;position:absolute;right:0;top:100%;z-index:3;width:min(320px,100%);padding:12px 14px;border-radius:var(--radius);background:var(--bg-alt);box-shadow:0 0 0 1px var(--text-soft);font-size:var(--size-small);line-height:1.5}.info:hover>span,.info:focus-within>span{visibility:visible}
+/* one study: the moves people play here, or the tree of its variations */
+.title{display:flex;align-items:center;justify-content:space-between;gap:12px}.title .go{padding:8px 16px 10px}
+.switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--radius);background:var(--bg)}#panel .switch button{min-height:36px;padding:4px;background:none;color:var(--text-soft)}#panel .switch button:hover{color:var(--text)}#panel .switch button[aria-pressed=true]{background:var(--text);color:var(--bg)}
+#view{display:grid;gap:12px}#view ul{margin:0}.where{min-height:1.55em;color:var(--text)}.where small,.to small,#choose small{color:var(--text-soft);font-size:var(--size-small)}
+#view ul:not(.tree,.tree *){display:grid;gap:6px}
+#panel .mv{flex:1;display:grid;grid-template-columns:56px 44px minmax(0,1fr);gap:10px;align-items:center;justify-content:stretch;min-height:48px;padding:6px 14px 8px;text-align:left;box-shadow:var(--edge)}#panel .mv:hover,#panel .mv:focus-visible{color:var(--accent);background:var(--bg)}
+.mv b{font-weight:var(--weight-strong)}.often{text-align:right}.to{font-size:var(--size-small);line-height:1.35;color:var(--text-soft);position:relative;padding-right:20px;overflow-wrap:anywhere}.to small{white-space:nowrap}.tick{position:absolute;right:0;top:50%;translate:0 -50%;font-style:normal;color:var(--accent)}.to em{font-style:normal;color:var(--great)}
+#view .soft{font-size:var(--size-small)}.login{display:flex;align-items:center;gap:12px}.login p{flex:1}.login button{flex:none;font-size:var(--size-small);padding-inline:12px}
+#arrows .eng line{stroke:var(--arrow-engine)}#arrows .eng path{fill:var(--arrow-engine)}#arrows .on{opacity:1}#arrows:has(.on) g:not(.on){opacity:.2}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:var(--size-small);color:var(--text-soft)}.legend span{display:flex;align-items:center;gap:6px}.legend .check{margin-left:auto}.legend .check input{margin:8px}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid transparent}.done>.dot,.done>.branch>.dot{background:var(--accent);border-color:var(--accent)}.sel>.dot,.sel>.branch>.dot{border-color:var(--accent)}
+.tree li{display:block}.tree ul{padding-left:12px}.branch{display:flex;align-items:center;gap:6px;border-radius:var(--radius);padding-right:8px}.branch>span:first-child,.branch .twist{flex:none;width:28px}.branch>small{flex:none;font-size:var(--size-tiny);color:var(--text-soft)}
+#panel .twist{min-height:40px;padding:0;background:none;color:var(--text-soft)}#panel .twist:hover{color:var(--accent)}.twist .icon{width:16px;height:16px}
+#panel .run{flex:1;display:grid;justify-content:stretch;justify-items:start;gap:0;min-height:40px;padding:6px 8px;text-align:left;background:none;font-size:var(--size-small);line-height:1.45}#panel button.run:hover{background:var(--bg);color:var(--accent)}
+.run>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run small{color:var(--text-soft);font-size:var(--size-tiny)}.rest>.branch .run{color:var(--text-soft)}.here>.branch{background:var(--bg)}
+.stretch{display:flex;flex-wrap:wrap;margin-left:-6px}#panel .stretch button{min-height:30px;padding:2px 6px;background:none;font-size:inherit}#panel .stretch button:hover{color:var(--accent)}#panel .stretch button[aria-current]{background:var(--accent);color:var(--on-accent)}
+@media(max-width:560px){.tree ul{padding-left:8px}#panel .mv{grid-template-columns:52px 40px minmax(0,1fr);padding-inline:12px}.login{flex-wrap:wrap}}
+.plain .often{display:none}#panel .plain .mv{grid-template-columns:56px minmax(0,1fr)}

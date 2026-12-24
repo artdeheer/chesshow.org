@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, key, Chess, DAY } from '../js/core.js';
+import { doneNodes, fromFile, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
+import { FIRST_LINES } from '../data/first-lines.js';
 import { randomLayout, askSquare, PIECE_COUNT } from '../js/blind.js';
 import { parsePgn, fromPgn, chessCom, lichess, puzzle } from '../js/remote.js';
 
@@ -76,6 +78,17 @@ test('opening studies: one line per name, the right colour, and playable moves',
   const by = t => openingStudy(load('openings.json').find(f => f.t === t));
   assert.equal(by('Sicilian Defense').side, 'b'); assert.equal(by("Queen's Gambit").side, 'w');
 });
+test('the first line of well-known openings is chosen by hand', () => {
+  const all = load('openings.json'), end = m => { const g = new Chess(); m.forEach(x => g.move(x)); return key(g.fen()); };
+  for (const [t, name] of Object.entries(FIRST_LINES)) {
+    const f = all.find(x => x.t === t); assert.ok(f, t); const { lines, stem } = openingStudy(f), l = lines[0];
+    assert.equal(l.t, name, t); assert.ok(!l.small && l.m.length > stem.length, t); assert.ok(f.v.some(v => v[1] === name && v[2] === l.m.join(' ')), t); assert.ok(end(l.m));
+    assert.deepEqual(lines.slice(1).filter(x => !x.small).map(x => x.t), lines.slice(1).filter(x => !x.small).map(x => x.t).sort((a, b) => a.localeCompare(b)), t); // the rest stays in order
+  }
+  const main = t => openingStudy(all.find(x => x.t === t)).lines[0].m.join(' ');
+  assert.match(main('Ruy Lopez'), /Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6/); assert.match(main('Sicilian Defense'), /d6 d4 cxd4 Nxd4 Nf6 Nc3 a6/); assert.match(main("Queen's Gambit Declined"), /Be7 Bg5 O-O e3 Nbd7$/);
+  const st = openingStudy(all.find(x => x.t === 'Ruy Lopez')); assert.deepEqual(selection(st.lines, { lines: ['alapin-defense'] }).lines.map(l => l.t), ['Alapin Defense']); // what someone chose stays
+});
 test('a review marks the blunder and not the best move', () => {
   const r = review([[20, 'e4'], [20, 'e5'], [30, 'Nf3'], [-900, 'x']], ['e4', 'e5', 'Qh5']);
   assert.equal(r.moves[0].kind, 'best'); assert.equal(r.moves[2].kind, 'blunder'); assert.ok(r.b.acc > r.w.acc);
@@ -146,4 +159,37 @@ test('puzzles: the built-in ones are legal, and answers from Lichess are checked
     answer = ok({ something: 'else' }); assert.equal(await puzzle(), null); answer = null; assert.equal(await puzzle(), null);
     answer = { ok: false, status: 429 }; assert.equal(await puzzle(), null); const n = asked.length; await puzzle(); assert.equal(asked.length, n); // waits a minute
   } finally { globalThis.fetch = real; }
+});
+
+/* the analysis board of a study */
+const through = lineIndex(rep.lines), after = s => { const g = new Chess(); s.split(' ').filter(Boolean).forEach(m => g.move(m)); return g; }, setup = rep.byId.setup;
+const sans = l => l.map(x => x.san);
+test('moves to show: at most four, from the lines, and by how often they are played', () => {
+  assert.equal(sharedStart(rep.lines), 1); const plain = realistic(after('d4'), { through, selected: [setup], side: 'w' });
+  assert.equal(plain.length, 4); assert.equal(plain[0].san, 'd5'); assert.ok(plain[0].sel && !plain[1].sel); assert.ok(plain.every(x => x.share === null));
+  const stats = { all: 1000, moves: { Nf6: 600, d5: 200, b5: 150, a5: 10, h6: 1 }, group: '1400,1600' }, l = realistic(after('d4'), { through, selected: [setup], side: 'w', stats });
+  assert.deepEqual(sans(l).slice(0, 3), ['Nf6', 'd5', 'b5']); assert.equal(l[2].lines.length, 0); assert.ok(!sans(l).includes('a5') && !sans(l).includes('h6'));
+  assert.ok(sans(realistic(after('d4 d5'), { through, side: 'w', stats: { all: 1e4, moves: { c4: 5e3, Nf3: 3e3, e3: 1e3, Nc3: 900, Bf4: 5 }, group: '' } })).includes('Bf4')); // your own move always shows
+  assert.deepEqual(realistic(after('a4 a5 h4'), { through }), []);
+});
+test('percentages are never made up', () => {
+  const s = { all: 1000, moves: { d5: 600, Nf6: 300, a6: 4 } };
+  assert.deepEqual(['d5', 'a6', 'h6'].map(m => percent(s, m)), ['60%', '<1%', '<1%']); assert.equal(percent({ all: 1000, moves: { d5: 500, e6: 200 } }, 'h6'), ''); assert.equal(percent(null, 'd5'), ''); assert.equal(percent({ all: 0, moves: {} }, 'd5'), '');
+  const file = { groups: ['1000,1200', '1400,1600'], pos: { k: ['', '10,d5,7,O-O,3'] } };
+  assert.deepEqual(fromFile(file, 'k', 1700), { all: 10, moves: { d5: 7, 'O-O': 3 }, group: '1400,1600' }); assert.equal(fromFile(file, 'k', 1100), null); assert.equal(fromFile(file, 'x', 1500), null); assert.equal(fromFile(null, 'k', 1500), null);
+  assert.deepEqual(['1000,1200', '1800,2000', '2200,2500', '2500'].map(ratingsText), ['rated 1000 to 1400', 'rated 1800 to 2200', 'rated 2200 and up', 'rated 2500 and up']);
+});
+test('another move order is recognized, in the lines and in the names of openings', () => {
+  const g = after('d4 d5 Nf3 Nf6 Bf4 e6 e3 c5 c3 Nc6 Nbd2'); assert.ok(through.get(key(g.fen())).includes(setup)); assert.equal(through.get(key(after('d4 h5').fen())), undefined);
+  const name = openingNames(load('openings.json')); assert.equal(name(['e4', 'c5']).t, 'Sicilian Defense'); assert.deepEqual(name('Nf3 d5 d4'.split(' ')), name('d4 d5 Nf3'.split(' ')));
+  assert.equal(name(['e4', 'c5', 'a4', 'h5']).exact, false); assert.equal(name([]), null);
+});
+test('the tree merges the lines, keeps what you did apart and shows where you are', () => {
+  const tree = lineTree(rep.lines); assert.equal(tree.kids.length, 1); let n = tree; for (const m of setup.m) n = n.kids.find(x => x.san === m); assert.deepEqual(pathOf(n), setup.m); assert.ok(n.ends.includes(setup));
+  const p = new Progress(), done = () => doneNodes(tree, 'w', l => p.learned(l), (l, i) => !!p.card(l.cards[i / 2])); assert.equal(done().size, 0);
+  p.answer(setup.cards[0], true, 0); p.answer(setup.cards[1], false, 0); assert.deepEqual([...done()].map(x => pathOf(x).join(' ')), ['d4', 'd4 d5', 'd4 d5 Bf4']);
+  p.finish(setup, 1); assert.ok(done().has(n));
+  const mine = treeRows(tree, x => x.lines.includes(setup)); assert.equal(mine.rows.length, 1); assert.equal(mine.rows[0].nodes.length, setup.m.length); // one row without branches
+  const off = treeRows(tree, x => x.lines.includes(setup), ['d4', 'd5', 'h4', 'h5']); assert.equal(off.rows[0].rows.length, 2); assert.deepEqual(off.rows[0].rows[1].nodes.map(x => x.san), ['h4', 'h5']); assert.ok(off.rows[0].rows[1].off);
+  const all = treeRows(tree, () => true); assert.equal(all.rows[0].nodes.length, 1); assert.ok(all.rows[0].leaves > 500);
 });
