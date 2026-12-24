@@ -30,7 +30,8 @@ export async function finishLogin() {
   const token = (await r.json()).access_token;
   const me = await fetch(LI + '/api/account', { headers: { Authorization: 'Bearer ' + token } });
   if (!me.ok) return `Couldn't read your Lichess account (${me.status}).`;
-  save('lichess', { token, name: (await me.json()).username });
+  const a = await me.json(), most = [a.perfs?.blitz, a.perfs?.rapid].filter(p => p?.games).sort((x, y) => y.games - x.games)[0];
+  save('lichess', { token, name: a.username, rating: most?.rating });
   return null;
 }
 export async function logout() {

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, playedLike, key, Chess, DAY } from '../js/core.js';
+import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, openingStudy, setSide, review, openingBook, openingStats, playedLike, key, Chess, DAY } from '../js/core.js';
+import { randomLayout, askSquare, PIECE_COUNT } from '../js/blind.js';
 import { parsePgn, fromPgn, chessCom, lichess } from '../js/remote.js';
 
 const load = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
@@ -91,4 +92,20 @@ test('import: the period, unfinished games and opponents without a name', async 
 test('a rating guess needs enough moves, and cheaper moves mean a higher rating', () => {
   const l = (n, cp) => Array.from({ length: n }, () => ({ cp }));
   assert.equal(playedLike(l(9, 10)), null); assert.ok(playedLike(l(20, 20)) > playedLike(l(20, 80))); assert.equal(playedLike(l(20, 75)) % 50, 0);
+});
+test('blind guessing: random boards look legal, and most questions are about a piece', () => {
+  const most = { k: 1, q: 1, r: 2, b: 2, n: 2, p: 8 }, sizes = new Set(), N = 5000; let occupied = 0;
+  for (let i = 0; i < N; i++) {
+    const l = randomLayout(), squares = Object.keys(l), all = Object.values(l), at = p => squares.find(s => l[s] === p); sizes.add(all.length);
+    assert.ok(squares.every(s => /^[a-h][1-8]$/.test(s))); assert.ok(at('wk') && at('bk'));
+    for (const c of 'wb') for (const p in most) assert.ok(all.filter(x => x === c + p).length <= most[p], JSON.stringify(l));
+    const [a, b] = [at('wk'), at('bk')]; assert.ok(Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1])) > 1, a + b);
+    assert.ok(squares.every(s => l[s][1] !== 'p' || !/[18]/.test(s[1])), JSON.stringify(l));
+    const q = askSquare(l); assert.match(q, /^[a-h][1-8]$/); occupied += !!l[q];
+  }
+  assert.equal(Math.min(...sizes), PIECE_COUNT[0]); assert.equal(Math.max(...sizes), PIECE_COUNT[1]); assert.ok(Math.abs(occupied / N - .75) < .04, occupied / N);
+});
+test('a chess.com rating becomes a Lichess rating', () => {
+  for (const [r, speed, want] of [[500, 'blitz', 1090], [1200, 'blitz', 1560], [1500, 'blitz', 1760], [2200, 'blitz', 2220], [3000, 'blitz', 2750], [1170, 'rapid', 1550], [1500, 'rapid', 1800], [1870, 'rapid', 2070], [1500, undefined, 1760]]) assert.ok(Math.abs(toLichess(r, speed) - want) <= 10, `${speed} ${r}: ${toLichess(r, speed)}`);
+  for (const speed of ['blitz', 'rapid']) for (let r = 200; r < 3200; r += 50) assert.ok(toLichess(r + 50, speed) > toLichess(r, speed), speed + r);
 });

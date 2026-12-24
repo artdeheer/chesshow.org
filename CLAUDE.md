@@ -8,7 +8,7 @@ Static chess site: studies, flashplay (practise lines), and Stockfish review of 
 - **The look.** The colours are Monkeytype's dark grey and yellow, the fonts are Roboto Mono and Lexend Deca, and the shapes are like chess.com's: a panel card beside the board, chunky buttons, marks on the board. The top bar has no background: only the logo and plain links. No chess.com logo, artwork or name in the design. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
 - **Words.** Openings are called *studies*, practising is *flashplay*. Interface text is short and lowercase; explanations are normal sentences.
 - **Checked moves only.** London moves are checked with Stockfish. Never add a White move the build tool warns about without a note that says why.
-- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`) without converting what's stored.
+- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `minigames`) without converting what's stored.
 - **No server and no tracking.** The browser talks directly to chess.com and Lichess.
 
 ## Logo and favicon
@@ -45,6 +45,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 | Content: lines and explanations | `data/`, `tools/` |
 | Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/board.js`, `js/people.js` |
 | Games: import and review | `js/games.js`, `js/remote.js`, `js/engine.js` |
+| Minigames: the list and blind guessing | `js/minigames.js`, `js/blind.js` |
 | Shared, one agent at a time | `js/core.js`, `js/state.js`, `js/ui.js`, `js/app.js`, `js/settings.js`, `css/`, `index.html`, `tests/` |
 
 - Work on your own branch in your own git worktree. Stay in your own files. If you need a change in a shared file, make it a small separate commit.
@@ -58,6 +59,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - Each page registers itself with `addPage(name, {...})`. `app.js` passes clicks and keys to the page you're on: `data-do="x"` calls `do.x()`, other `data-*` buttons go to `click()`.
 - Text from games, PGNs or Lichess goes through `esc()` before it becomes HTML.
 - `people.js`: "what people play", the Lichess statistics on the analysis board and in the review. It asks nothing while it's closed.
+- `minigames.js`: the list of minigames and their pages. `blind.js` makes the random boards for blind guessing, without page code; the number of pieces and seconds are at its top.
 - `engine.js` runs one Stockfish search at a time. A new search cancels the old one, which then returns `null`.
 
 ## Known limits

@@ -1,5 +1,5 @@
 // Data and settings that every page shares. Nothing here draws anything.
-import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, slug } from './core.js';
+import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, slug, toLichess } from './core.js';
 import * as remote from './remote.js';
 
 export const { read, save } = remote.store;
@@ -27,6 +27,8 @@ cfg.sel ??= {}; cfg.side ??= {};
 export const saveCfg = () => save('settings', cfg);
 export const prog = new Progress(read('progress') || {});
 export const saveProg = () => save('progress', prog.s);
+export const mini = read('minigames') || {}; // the best streak in each minigame
+export const saveMini = () => save('minigames', mini);
 
 export function study(id) { // the full study is built the first time you open it
   const s = byId[id]; if (!s) return null;
@@ -44,8 +46,16 @@ export const db = { games: (read('games') || []).filter(g => g.side), reviews: r
 export function setGames(list) { db.games = list; save('games', list.length ? list : null); refreshReport(); }
 export function refreshReport() { db.report = db.games.length ? analyse(rep, db.games) : null; }
 refreshReport();
-// Your rating, for the Lichess statistics: from your newest Lichess game, else your newest chess.com game.
-export function myRating() {
-  const last = site => db.games.filter(g => g.mine && String(g.url).startsWith(site)).sort((a, b) => b.t - a.t)[0]?.mine;
-  return last('https://lichess.org/') || last('https://www.chess.com/') || 1500;
+// Your rating on Lichess, for its statistics: { by, rating, theirs }. by is 'lichess', 'chesscom' (converted; theirs is the
+// rating there) or 'own'. You choose in the settings; until then it's Lichess if we know that one, else chess.com.
+const newest = site => { // bullet and daily ratings say little about blitz and rapid, so only without anything better
+  const l = db.games.filter(g => g.mine && String(g.url).startsWith(site)).sort((a, b) => b.t - a.t);
+  return l.find(g => g.speed === 'blitz' || g.speed === 'rapid') || l[0];
+};
+export function ratingFrom(by) {
+  if (by === 'own') return cfg.ownRating ? { by, rating: cfg.ownRating } : null;
+  if (by === 'lichess') { const r = newest('https://lichess.org/')?.mine || remote.auth()?.rating; return r ? { by, rating: r } : null; }
+  const g = newest('https://www.chess.com/'); return g ? { by: 'chesscom', rating: toLichess(g.mine, g.speed), theirs: g.mine } : null;
 }
+export const ratingBy = () => cfg.ratingBy || ['lichess', 'chesscom'].find(ratingFrom) || 'lichess';
+export const myRating = () => (ratingFrom(ratingBy()) || ratingFrom('lichess') || ratingFrom('chesscom') || { rating: 1500 }).rating;

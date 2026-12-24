@@ -15,6 +15,7 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 - **Studies:** every opening has an analysis board with an evaluation bar, a list of lines, and flashplay. "What people play" shows how often each move is played around your rating, from Lichess; it's there in game reviews too.
 - **Flashplay:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. Ticked lines are in; smaller lines and other sensible replies can be added.
 - **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
+- **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square.
 
 Keys: `enter` next position, `a` analyze, `h` hint, `esc` back, arrow keys to step through moves.
 
@@ -44,7 +45,7 @@ Both tools build the London unless you name another study from `STUDIES` in `too
 
 - **chess.com:** public data, username only, no login.
 - **Lichess games:** public, username only.
-- **Lichess opening statistics:** only asked for while "what people play" is open. The rating is the one from your newest Lichess game, otherwise from your newest chess.com game, otherwise 1500. Needs a login (OAuth with PKCE, no scopes, no client secret). It works on `localhost` and over https. The token is stored in the browser's local storage.
+- **Lichess opening statistics:** only asked for while "what people play" is open. The rating comes from your Lichess games or account, from your chess.com rating converted to Lichess, or from a number you set; you choose in the settings. If nothing is known it's 1500. Needs a login (OAuth with PKCE, no scopes, no client secret). It works on `localhost` and over https. The token is stored in the browser's local storage.
 
 ## Hosting
 

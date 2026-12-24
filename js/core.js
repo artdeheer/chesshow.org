@@ -208,3 +208,12 @@ export function openingStats(games, side = '', by = 'n') {
 
 export const numbered = (sans, start = 0) => sans.map((s, i) => { const p = i + start; return p % 2 ? (i ? s : (p + 1) / 2 + '...' + s) : p / 2 + 1 + '.' + s; }).join(' ');
 export const evalText = cp => Math.abs(cp) > 9000 ? '#' + (cp > 0 ? '' : '-') + (10000 - Math.abs(cp)) : Math.abs(cp) < 5 ? '0.0' : (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);
+
+/* ---------- ratings ---------- */
+// The same player on chess.com and on Lichess, measured by ChessGoals (July 2026, chessgoals.com/rating-comparison) and, for
+// rapid, chessiro.com. About half of all players are within 70 to 90 points of it.
+const ON_LICHESS = { blitz: [[500, 1090], [1500, 1755], [3000, 2745]], rapid: [[815, 1290], [1500, 1795], [2110, 2260], [2430, 2615]] };
+export function toLichess(rating, speed) {
+  const t = ON_LICHESS[speed] || ON_LICHESS.blitz, i = Math.max(1, t.findIndex((p, i) => i && rating <= p[0]) + 1 || t.length) - 1, [a, b] = [t[i - 1] || t[0], t[i] || t.at(-1)];
+  return Math.round((a[1] + (rating - a[0]) * (b[1] - a[1]) / (b[0] - a[0])) / 10) * 10;
+}
