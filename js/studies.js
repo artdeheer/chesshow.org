@@ -3,7 +3,7 @@ import { key, setSide, numbered, evalText } from './core.js';
 import * as remote from './remote.js';
 import * as engine from './engine.js';
 import { esc, many, studies, byId, sel, isIn, cfg, saveCfg, prog } from './state.js';
-import { $, addPage, here, go, show, at, board, setEval, navRow, moveList } from './ui.js';
+import { $, addPage, here, go, show, at, board, setEval, navRow, moveList, keepSide } from './ui.js';
 import { peopleButton, peopleBox, togglePeople, loadPeople } from './people.js';
 import * as flashplay from './flashplay.js';
 
@@ -23,7 +23,7 @@ addPage('studies', { tab: 'studies', panel: listPanel, input(e) { if (e.id === '
 /* ---------- one study ---------- */
 let A = null; // { id, moves, ply, line, back }: back is the address of the page you came from
 let openSmall = false, openMore = false;
-export const openAnalysis = (id, moves, ply, back) => { A = { id, moves: [...moves], ply, line: null, back }; go('#study-' + id); };
+export const openAnalysis = (id, moves, ply, back) => { A = { id, moves: [...moves], ply, line: null, back }; if (back !== '#games') keepSide(); go('#study-' + id); };
 export const openLines = id => { A = null; go('#study-' + id); };
 function openLine(st, l) { A = { id: st.id, moves: [...l.m], ply: l.m.length, line: l.id }; }
 function freeMove(m) { A.moves = [...A.moves.slice(0, A.ply), m.san]; A.ply = A.moves.length; if (!A.back) A.line = null; show(); }
@@ -60,7 +60,7 @@ addPage('study', {
   do: {
     play() { A.back = null; flashplay.start(A.id); },
     people: togglePeople, peopleLogin() { remote.login().catch(() => {}); },
-    back() { const b = A.back; A = null; go(b); },
+    back() { const b = A.back; A = null; if (b !== '#games') keepSide(); go(b); },
   },
   click(d, st) {
     if (d.line) openLine(st, st.lines.find(l => l.id === d.line));

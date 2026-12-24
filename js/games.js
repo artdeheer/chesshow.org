@@ -33,11 +33,10 @@ function openingRows() {
 }
 const pick = (label, name, now, options) => `<div class="pick" role="group" aria-label="${label}">${options.map(([v, t]) => `<button data-${name}="${v}" aria-pressed="${now === v}">${t}</button>`).join('')}</div>`;
 function gamesView() {
-  const n = db.games.length, theirs = db.report?.theirs || [];
+  const n = db.games.length;
   if (!n) return `<h2>games</h2>${messageLine('err')}<p class="soft">Import your games to analyze them here.</p><button class="go fit" data-go="#import">import games</button>`;
   return `${messageLine('err')}<div id="games" class="card"><div class="head"><h2>games</h2>${iconButton('search', 'findGame', 'search games', findGame != null)}</div>${searchField('fg', findGame, 'opponent, opening or result')}<div id="gl">${gameRows()}</div></div>
-  <div id="openings"><div class="head"><h3>openings you played</h3>${iconButton('search', 'findOpening', 'search openings', findOpening != null)}<div class="menu">${iconButton('filter', 'filter', 'filter and sort', filterOpen)}${filterOpen ? `<div class="pop">${pick('your colour', 'colour', side, [['', 'both colours'], ['w', 'white'], ['b', 'black']])}${pick('order', 'by', by, [['n', 'most played'], ['win', 'win %']])}</div>` : ''}</div></div>${searchField('fo', findOpening, 'search openings')}<div id="ol">${openingRows()}</div>
-  ${theirs.length ? `<details><summary>replies the London study doesn't have</summary><ul>${theirs.slice(0, 8).map((x, i) => `<li class="long"><button class="item" data-theirs="${i}">Black played ${esc(x.san)}<span>after ${esc(numbered(x.moves.slice(-3), Math.max(0, x.moves.length - 3)))} in ${many(x.n, 'game')}, ${Math.round(x.pts / x.n * 100)}% score</span></button></li>`).join('')}</ul></details>` : ''}</div>`;
+  <div id="openings"><div class="head"><h3>openings you played</h3>${iconButton('search', 'findOpening', 'search openings', findOpening != null)}<div class="menu">${iconButton('filter', 'filter', 'filter and sort', filterOpen)}${filterOpen ? `<div class="pop">${pick('your colour', 'colour', side, [['', 'both colours'], ['w', 'white'], ['b', 'black']])}${pick('order', 'by', by, [['n', 'most played'], ['win', 'win %']])}</div>` : ''}</div></div>${searchField('fo', findOpening, 'search openings')}<div id="ol">${openingRows()}</div></div>`;
 }
 // A click anywhere else closes the filter.
 addEventListener('click', e => { if (filterOpen && !e.target.closest('.menu')) { filterOpen = false; if (here().name === 'games' && e.target.isConnected && !e.target.closest('button,a,input')) show(); } });
@@ -94,13 +93,15 @@ function bar(up) {
 }
 // The best move only shows by itself after a bad one; otherwise there's a button for it.
 const tip = m => m.best && m.best !== m.san && (isBad(m.kind) || R.tip === R.ply);
+// Goes to the first such move after `from`, and starts again at the beginning after the last one.
+function jump(such, from = R.ply) { const l = R.r.moves.map((x, i) => such(x) ? i + 1 : 0).filter(Boolean); if (l.length) step(l.find(p => p > from) || l[0]); return l.length; }
 function reviewPanel() {
   const { g, r } = R, me = g.side, keys = `<div class="keys"><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div>`;
   const head = `<div class="head"><button class="tool" data-go="#games" aria-label="back to games" title="back to games">‹</button><h2>game review</h2>${/^https:/.test(g.url) ? `<a class="soft" href="${esc(g.url)}" target="_blank" rel="noopener">original</a>` : ''}</div>`;
   if (R.fail) return head + '<p class="err">The engine couldn\'t start in this browser.</p>';
-  if (!r) return `${head}<div class="stack"><progress id="prog" max="${R.moves.length + 1}" value="${R.evals.length}"></progress><p class="soft" id="pn">analyzing</p></div>${moveList(R, () => '', 'pairs')}${keys}`;
+  if (!r) return `${head}<div class="stack"><progress id="prog" max="${R.moves.length + 1}" value="${R.evals.length}"></progress><p class="soft" id="pn">analyzing</p></div>${moveList(R, () => '', 'whole')}${keys}`;
   const m = R.ply ? r.moves[R.ply - 1] : null, word = (k, t) => `<span class="k ${k}">${t}</span>`;
-  const line = k => `${word(k, k)}<span class="k ${k}">${r[me][k]}</span>${sign(k)}<span class="k ${k}">${r[other(me)][k]}</span>`;
+  const line = k => { const n = r.w[k] + r.b[k]; return `<button class="kind" data-kind="${k}" aria-pressed="${R.kind === k}"${n ? '' : ' disabled'} title="${n ? 'go to the first one' : 'none in this game'}">${word(k, k)}<span class="k ${k}">${r[me][k]}</span>${sign(k)}<span class="k ${k}">${r[other(me)][k]}</span></button>`; };
   const row = (t, f) => `<span>${t}</span>${f(r[me])}<i></i>${f(r[other(me)])}`;
   return `${head}
   <p class="say">${m ? `${sign(m.kind)}<span>${word(m.kind, esc(numbered([m.san], R.ply - 1)))} is ${said[m.kind]}${tip(m) ? `. Best was ${word('best', esc(m.best))}.` : '.'}</span>${m.best && m.best !== m.san && !tip(m) ? '<button class="bare tiny" data-do="best">show best move</button>' : ''}` : '<span class="soft">Step through the game, or jump to the key moments.</span>'}</p>
@@ -108,8 +109,8 @@ function reviewPanel() {
   ${peopleOpen() ? `<div class="slot">${peopleBox()}</div>` : `<div class="slot acc"><span></span><span>you</span><i></i><span title="${esc(g.opp)}">${esc(g.opp)}</span>${row('accuracy', x => `<strong>${x.acc?.toFixed(1) ?? '-'}</strong>`)}${r.w.like || r.b.like ? row('<span title="A rough guess from how much each move cost">played like</span>', x => `<span>${x.like ?? '-'}</span>`) : ''}
     ${['brilliant', 'great', 'best', 'mistake', 'blunder'].map(line).join('')}${openKinds ? ['excellent', 'good', 'book', 'inaccuracy', 'miss'].map(line).join('') : ''}</div>`}
   <div class="tools">${peopleButton()}${peopleOpen() ? '' : `<button class="unfold" data-do="kinds" aria-expanded="${openKinds}" aria-label="${openKinds ? 'fewer' : 'all'} kinds of moves">${icon('down')}</button>`}</div>
-  <button class="go" data-do="moment">next key moment</button>
-  ${moveList(R, i => 'k ' + r.moves[i].kind, 'pairs')}${keys}`;
+  <div class="next"><button class="go" data-do="moment">next key moment</button>${R.kind ? `<button class="go kind-next ${R.kind}" data-do="nextKind" aria-label="next ${R.kind} move">next ${sign(R.kind)}</button>` : ''}</div>
+  ${moveList(R, i => 'k ' + r.moves[i].kind, 'whole')}${keys}`;
 }
 function graph() {
   const s = $('#graph'); if (!s || !R.r) return;
@@ -146,7 +147,6 @@ addPage('games', {
     if (d.game) openGame(db.games[+d.game]);
     if (d.colour != null) { side = d.colour; show(); }
     if (d.by) { by = d.by; show(); }
-    if (d.theirs) { const x = db.report.theirs[+d.theirs]; openAnalysis(LONDON, [...x.moves, x.san], x.moves.length + 1, '#games'); }
   },
 });
 addPage('import', {
@@ -165,10 +165,11 @@ addPage('review', {
   above: () => bar(true), under: () => bar(false), panel: reviewPanel,
   after() {
     graph(); loadPeople(at(R).fen()); const e = R.evals[R.ply]; if (e) setEval(e[0]);
-    const l = $('.pairs'), c = l?.querySelector('[aria-current]'); if (l) l.scrollTop = c ? c.offsetTop - l.offsetTop - l.clientHeight / 2 : 0;
+    const l = $('.whole'), c = l?.querySelector('[aria-current]'); if (l) l.scrollTop = c ? c.offsetTop - l.offsetTop - l.clientHeight / 2 : 0;
   },
   badge() { const m = R.r && R.ply && R.r.moves[R.ply - 1]; return m ? { sq: m.m.to, cls: 'sign k ' + m.kind, html: SIGNS[m.kind] } : null; },
-  move: leaveGame, click(d) { if (d.san) leaveGame(d); },
+  move: leaveGame,
+  click(d) { if (d.san) leaveGame(d); if (d.kind) { R.kind = d.kind; jump(x => x.kind === R.kind, 0); } },
   // The move that was played, in the colour of its kind, and the best move if that was another one.
   arrows() {
     const m = R.r && R.ply && R.r.moves[R.ply - 1]; if (!m) return [];
@@ -177,7 +178,8 @@ addPage('review', {
   },
   enter() { if (!R.r) runReview(); }, leave() { R.run++; engine.stop(); },
   do: {
-    moment() { const l = R.r.moves.map((x, i) => isKey(x.kind) ? i + 1 : 0).filter(Boolean); if (l.length) step(l.find(p => p > R.ply) || l[0]); },
+    moment() { R.kind = null; jump(x => isKey(x.kind)) || show(); },
+    nextKind() { jump(x => x.kind === R.kind); },
     people: togglePeople, peopleLogin() { remote.login('#games').catch(() => {}); }, // the open game is gone after logging in
     best() { R.tip = R.ply; show(); },
     kinds() { openKinds = !openKinds; show(); },

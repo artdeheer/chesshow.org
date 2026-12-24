@@ -13,6 +13,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 nav{display:flex;margin-right:-12px}nav span{position:relative}
 nav a{display:block;color:var(--text-soft);text-decoration:none;padding:10px 12px;border-radius:var(--radius)}nav a:hover{color:var(--text)}nav a[aria-current]{color:var(--accent)}
 /* hangs below "games", so that the bar doesn't move when it appears */
+nav .gear{display:flex;align-items:center}
 nav .sub{position:absolute;top:calc(100% - 10px);left:0;z-index:2;padding:2px 12px;font-size:var(--size-small);white-space:nowrap}
 body:not([data-view=games],[data-view=import],[data-view=review]) nav .sub{display:none}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-block:14px 40px}
@@ -25,7 +26,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-blo
   /* the board is as large as the height allows, after the bar and what stands above and below it; the panel gets the rest */
   [data-view=study] main,[data-view=review] main{--under:72px;justify-content:center;grid-template-columns:minmax(0,min(var(--board-size),calc(100dvh - var(--bar) - 6px - var(--under)))) minmax(290px,400px);gap:12px 24px;align-items:start;padding-bottom:16px}[data-view=study] main{--under:164px}
   #panel:has(#games){grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:24px 40px}#panel:has(#games)>:not(#games,#openings){grid-column:1/-1}
-  [data-view=study] #panel,[data-view=review] #panel{position:sticky;top:14px;max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}[data-view=review] #panel{display:flex;flex-direction:column;height:min(calc(100dvh - var(--bar) - 30px),max(712px,calc(var(--board-size) + 60px)))}.pairs{flex:1 0 96px}.keys{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;z-index:1}
+  [data-view=study] #panel,[data-view=review] #panel{position:sticky;top:14px;max-height:calc(100dvh - var(--bar) - 30px);overflow:auto}[data-view=review] #panel{display:flex;flex-direction:column;height:min(calc(100dvh - var(--bar) - 30px),max(712px,calc(var(--board-size) + 60px)))}.whole{flex:1 0 96px}.keys{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;z-index:1}
   [data-view=study] #top,[data-view=review] #top{grid-column:1/-1}
   [data-view=study] #play,[data-view=review] #play{position:sticky;top:14px}
 }
@@ -72,7 +73,7 @@ button:disabled{opacity:.35;cursor:default}
 .say{min-height:3.1em}
 button.tiny{min-height:26px;padding:0 4px;margin-left:auto;font-size:var(--size-small);flex:none;text-decoration:underline;text-underline-offset:3px}
 .moves{display:flex;flex-wrap:wrap;gap:0 2px;font-size:var(--size-small)}
-.moves button{min-height:32px;padding:2px 7px;background:none}.moves button:hover{background:var(--bg-alt);color:var(--text)}
+.moves div{display:flex}.moves button{min-height:32px;padding:2px 7px;background:none}.moves button:hover{background:var(--bg-alt);color:var(--text)}
 .moves button[aria-current]{background:var(--text)!important;color:var(--bg)!important}.moves span{color:var(--text-soft);align-self:center;margin-left:6px}
 ul{list-style:none;margin:0 -14px;padding:0}
 li{display:flex;align-items:center}
@@ -94,7 +95,7 @@ summary{cursor:pointer;color:var(--text-soft);padding:10px 0;width:fit-content}s
 .wdl{display:flex;height:12px;border-radius:4px;overflow:hidden}.wdl i{display:block}.wdl .w{background:var(--side-white)}.wdl .q{background:var(--side-draw)}.wdl .b{background:var(--side-black)}
 #graph{display:block;width:100%;height:64px;flex:none;border-radius:var(--radius-board);background:var(--side-black);cursor:pointer}
 #graph .white{fill:var(--side-white)}#graph .middle{stroke:var(--side-draw)}#graph .now{stroke:var(--accent);stroke-width:2}#graph .k{fill:var(--kind)}
-.slot{min-height:220px;flex:none}.acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,22%) 26px minmax(72px,22%);gap:3px 6px;line-height:1.4;align-items:center}.acc>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acc>*{text-align:center}.acc>:nth-child(4n+1){text-align:left}
+.slot{min-height:220px;flex:none}.acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,22%) 26px minmax(72px,22%);gap:3px 6px;line-height:1.4;align-items:center}.acc>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acc>*{text-align:center}.acc>span:nth-child(4n+1){text-align:left}
 .acc strong{font:var(--weight-title) var(--size-number)/1.35 var(--font-title);background:var(--text);color:var(--bg);border-radius:4px}
 /* kinds of moves: class="k blunder" colours text, dots in the graph and arrows */
 .k{color:var(--kind)}.acc .k{color:var(--kind)!important}
@@ -107,9 +108,12 @@ summary{cursor:pointer;color:var(--text-soft);padding:10px 0;width:fit-content}s
 .sign svg{width:100%;height:100%;fill:none;stroke:var(--on-mark);stroke-width:2.9;stroke-linecap:round;stroke-linejoin:round}.sign circle{fill:var(--on-mark);stroke-width:1.2}.sign .full{fill:var(--on-mark);stroke-width:1}.sign .cut{stroke:var(--mark);stroke-width:1.3}
 .sign.brilliant{--mark:var(--mark-brilliant)}.sign.great{--mark:var(--mark-great)}.sign.best{--mark:var(--mark-best)}.sign.excellent{--mark:var(--mark-excellent)}.sign.good{--mark:var(--mark-good)}.sign.book{--mark:var(--mark-book)}.sign.inaccuracy{--mark:var(--mark-inaccuracy)}.sign.mistake{--mark:var(--mark-mistake)}.sign.miss{--mark:var(--mark-miss)}.sign.blunder{--mark:var(--mark-blunder)}
 .acc .sign{justify-self:center}
+/* a row of the table takes you to the first move of that kind, and adds a button for the next one */
+button.kind{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:0;padding:0;background:none!important;border-radius:4px}button.kind:hover:not(:disabled),button.kind[aria-pressed=true]{background:var(--bg)!important}button.kind>:first-child{text-align:left}
+.next{display:flex;gap:8px;flex:none}.next .go{flex:1;padding-inline:8px}.next .kind-next{flex:0 0 40%;gap:8px;background:var(--mark);color:var(--on-mark)}.next .kind-next:hover{background:var(--mark);color:var(--on-mark)}.next .sign{width:22px;height:22px}.next .brilliant{--mark:var(--mark-brilliant)}.next .great{--mark:var(--mark-great)}.next .best{--mark:var(--mark-best)}.next .excellent{--mark:var(--mark-excellent)}.next .good{--mark:var(--mark-good)}.next .book{--mark:var(--mark-book)}.next .inaccuracy{--mark:var(--mark-inaccuracy)}.next .mistake{--mark:var(--mark-mistake)}.next .miss{--mark:var(--mark-miss)}.next .blunder{--mark:var(--mark-blunder)}
 #badge{position:absolute;translate:-58% -42%;z-index:5;width:7%;height:7%;min-width:24px;min-height:24px;pointer-events:none;box-shadow:0 0 0 2px var(--on-mark),var(--shadow-mark)}
 [data-view=review] .say{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:var(--radius);padding:12px 14px;min-height:64px;flex:none;font-size:var(--size-small);line-height:1.4}
-.pairs{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:0;height:190px;overflow:auto;border-top:1px solid var(--bg);padding-top:6px;align-content:start}.pairs button{justify-content:flex-start;font-weight:var(--weight-strong)}
+.whole{height:190px;overflow:auto;border-top:1px solid var(--bg);padding-top:6px;align-content:flex-start}.whole button{font-weight:var(--weight-strong)}
 .keys{background:var(--bg-alt);display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.keys button{font-size:var(--size-big);padding:6px;box-shadow:var(--edge)}
 .tools{flex:none;display:flex;justify-content:space-between;align-items:center;min-height:32px}.unfold{background:none!important;min-height:32px;width:44px;padding:0;color:var(--text-soft)}.unfold:hover{color:var(--text)}.unfold[aria-expanded=true] svg{rotate:180deg}
 /* players: a white or black square and the name */

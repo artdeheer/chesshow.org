@@ -62,8 +62,11 @@ export function setEval(cp, text = evalText(cp)) {
   if (n) n.textContent = text;
 }
 export const navRow = () => `<div class="nav"><p id="cp"></p><p class="eng" id="eng"></p><div><button data-step="-999" aria-label="first move">«</button><button data-step="-1" aria-label="previous move">‹</button><button data-step="1" aria-label="next move">›</button><button data-step="999" aria-label="last move">»</button><button data-do="flip" aria-label="turn the board" title="turn the board">⇅</button></div></div>`;
-// look: '' runs on like text, 'pairs' puts White and Black in two columns
-export const moveList = (c, cls = () => '', look = '') => `<div class="moves ${look}">${c.moves.map((m, i) => `${i % 2 ? '' : `<span>${i / 2 + 1}.</span>`}<button class="${cls(i)}" data-ply="${i + 1}"${i + 1 === c.ply ? ' aria-current="step"' : ''}>${esc(m)}</button>`).join('')}</div>`;
+// The next page leaves the board turned the way it is now, as from a game to the analysis and back.
+let keep = false;
+export const keepSide = () => { keep = true; };
+// The moves run on like text, a number stays with its move. look 'whole': a whole game, in a part of the panel that scrolls by itself
+export const moveList = (c, cls = () => '', look = '') => `<div class="moves ${look}">${c.moves.map((m, i) => `${i % 2 ? '' : `<div><span>${i / 2 + 1}.</span>`}<button class="${cls(i)}" data-ply="${i + 1}"${i + 1 === c.ply ? ' aria-current="step"' : ''}>${esc(m)}</button>${i % 2 ? '' : '</div>'}`).join('')}</div>`;
 
 /* ---------- icons ---------- */
 const ICONS = {
@@ -87,11 +90,11 @@ export function show() {
   document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === (a.className === 'sub' ? name : p.tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (p.open?.(st)) return;
   // Redrawing replaces the buttons, so give the focus back to the same one.
-  const f = document.activeElement, same = f?.closest?.('main') && (f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'side', 'colour', 'by', 'themeSet'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0]);
-  const scrolled = ['#panel', '.pairs'].map(x => $(x)?.scrollTop || 0);
+  const f = document.activeElement, same = f?.closest?.('main') && (f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'side', 'colour', 'by', 'kind', 'themeSet'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0]);
+  const scrolled = ['#panel', '.whole'].map(x => $(x)?.scrollTop || 0);
   $('#top').innerHTML = p.top?.(st) || ''; $('#above').innerHTML = p.above?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
-  if (shown === h) ['#panel', '.pairs'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });
+  if (shown === h) ['#panel', '.whole'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });
   if (same && shown === h) $('main ' + same)?.focus({ preventScroll: true });
-  if (shown !== h) { const s = p.side?.(st); if (s) board.orient(s === 'b'); scrollTo(0, 0); shown = h; }
+  if (shown !== h) { const s = p.side?.(st); if (s && !keep) board.orient(s === 'b'); keep = false; scrollTo(0, 0); shown = h; }
   draw(); p.after?.(st);
 }

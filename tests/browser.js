@@ -113,6 +113,9 @@ test('games: review, with key moments, arrows and kinds of moves', async () => {
   await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); await page.locator('[data-do=moment]').waitFor({ timeout: 60000 });
   await page.click('[data-do=moment]'); assert.match(await text('.say'), /brilliant|great|mistake|miss|blunder/); assert.ok(await page.locator('#badge').isVisible()); await shot('review');
   assert.match(await text('#above'), /Foe2\s+\(1500\)/); assert.match(await text('#under'), /you\s+\(1510\)/);
+  const kind = page.locator('.kind:not(:disabled)').first(), name = await kind.getAttribute('data-kind'); await kind.click(); // a row of the table goes to the first move of that kind
+  assert.ok(await page.locator(`#badge.${name}`).isVisible()); assert.match(await text('[data-do=nextKind]'), /next/); await shot('review-kind'); await page.click('[data-do=nextKind]'); assert.ok(await page.locator(`#badge.${name}`).isVisible());
+  await page.click('[data-do=moment]'); assert.equal(await page.locator('[data-do=nextKind]').count(), 0);
   // the best move shows by itself only after a bad move; otherwise there's a button for it
   for (let p = 1, asked = false; p <= 13; p++) {
     await page.click(`[data-ply="${p}"]`); const bad = /inaccuracy|mistake|miss|blunder/.test(await text('.say')), button = page.locator('[data-do=best]'), best = page.locator('#arrows g');
@@ -120,8 +123,8 @@ test('games: review, with key moments, arrows and kinds of moves', async () => {
     else if (!asked && await button.count()) { asked = true; await button.click(); assert.equal(await best.count(), 2); assert.match(await text('.say'), /Best was/); }
   }
   assert.equal(await page.getByText('inaccuracy', { exact: true }).count(), 0); await page.click('[data-do=kinds]'); await page.click('[data-step="1"]'); assert.ok(await page.getByText('inaccuracy', { exact: true }).isVisible());
-  await square('a2'); await square('a3'); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#graph').waitFor();
-  await page.click('nav a[href="#games"]'); await page.click('#openings summary'); await page.locator('[data-theirs]').first().click(); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.locator('#games').waitFor();
+  await square('a2'); await square('a3'); await page.locator('#eng').waitFor(); const turned = () => page.locator('#eval').evaluate(e => e.classList.contains('flip'));
+  assert.ok(await turned()); await shot('from-game'); await page.click('[data-do=back]'); await page.locator('#graph').waitFor(); assert.ok(await turned()); // the board stays the way it was
 });
 test('the board can be dragged to another size, which is remembered', async () => {
   await open('#study-london-system'); const width = () => page.evaluate(() => document.querySelector('#play').offsetWidth), before = await width();
