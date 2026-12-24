@@ -142,6 +142,8 @@ test('puzzles: from Lichess, a wrong move, a hint, another mate, and the built-i
   puzzles.push(liPuzzle('legal', 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6', ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5']), liPuzzle('mate', 'e4 e5 Qh5 Nc6 Bc4 Nf6', ['c4f7']), 429);
   await open('#games'); await page.click('nav a[href="#puzzles"]'); await on('g4', 'bb'); assert.match(await text('#panel'), /white to move/); assert.doesNotMatch(await text('#panel'), /1432/); await shot('puzzles');
   await move('h2h3'); assert.match(await text('.say'), /not h3/); await on('h2', 'wp'); assert.equal(await arrows(), 0);
+  await page.click('[data-do=analyze]'); await page.waitForFunction(() => document.querySelector('#eng')?.textContent.startsWith('best')); await on('g4', 'bb'); assert.doesNotMatch(await text('#panel'), /London/); await move('h2h3'); await on('h3', 'wp'); await shot('puzzles-analyze'); // the analysis changes nothing in the puzzle
+  await page.click('[data-do=back]'); await on('h2', 'wp'); assert.match(await text('#panel'), /white to move/);
   await page.keyboard.press('h'); assert.equal(await arrows(), 1); await move('f3e5'); await on('d1', 'bb'); assert.equal(await arrows(), 0);
   await page.keyboard.press('ArrowLeft'); await on('d1', 'wq'); await page.keyboard.press('ArrowRight'); await on('d1', 'bb');
   await move('c4f7'); await on('e7', 'bk'); await move('c3d5'); assert.match(await text('#panel'), /rating 1432\s+solved/); await shot('puzzles-solved');
@@ -167,7 +169,7 @@ test('Lichess login, statistics and settings', async () => {
   await page.click('[data-theme-set=dark]');
 });
 test('minigames: blind guessing', async () => {
-  await open('#studies'); await page.click('nav a[href="#minigames"]'); await shot('minigames'); await page.click('#panel .item');
+  await open('#studies'); await page.click('nav a[href="#minigames"]'); await shot('minigames'); await page.click('#panel .card');
   const pieces = () => page.locator('.pc').evaluateAll(l => Object.fromEntries(l.map(e => [e.dataset.s, e.dataset.p]))), current = () => page.locator('nav [aria-current]').innerText();
   const begin = page.locator('[data-do=look]'), ask = page.locator('#ask'), asked = () => page.locator('.sq.lm').getAttribute('data-sq');
   assert.equal(await current(), 'minigames'); await begin.waitFor(); assert.deepEqual(await pieces(), {}); await shot('blind-start');
@@ -184,7 +186,7 @@ test('minigames: blind guessing', async () => {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await page.keyboard.press('Enter'); layout = await pieces(); await ask.waitFor({ timeout: 8000 }); await shot('blind-ask-light');
   await page.click(`[data-piece=${layout[await asked()] === 'wq' ? 'bq' : 'wq'}]`); assert.match(await text('#told'), /^wrong, it was/); assert.match(await text('.streak'), /streak 0 . best 1/); await shot('blind-wrong-light');
   // leaving halfway stops the round
-  await begin.click(); await page.click('#top button'); await page.locator('#panel .item').waitFor(); assert.match(await text('#panel'), /best streak 1/); await page.goBack(); await begin.waitFor(); await wait(5300); assert.equal(await text('[data-do=look]'), 'start'); assert.deepEqual(await pieces(), {});
+  await begin.click(); await page.click('#top button'); await page.locator('#panel .card').waitFor(); assert.match(await text('#panel'), /best streak 1/); await page.goBack(); await begin.waitFor(); await wait(5300); assert.equal(await text('[data-do=look]'), 'start'); assert.deepEqual(await pieces(), {});
   await page.reload(); await begin.waitFor(); assert.equal(await page.evaluate(() => localStorage.minigames), '{"blind":1}');
 });
 test('nothing sticks out on a phone, and no script errors', async () => {

@@ -1,7 +1,8 @@
 // Puzzles: find the best move. They come from Lichess, or from data/puzzles.json when Lichess can't be reached.
 import { readPuzzle } from './core.js';
 import { puzzle } from './remote.js';
-import { read, save } from './state.js';
+import { LONDON, read, save } from './state.js';
+import { openAnalysis } from './studies.js';
 import { addPage, here, show, at, board, arrowOf } from './ui.js';
 
 // { id, moves, ply, start, side, solution, rating, ... }: moves is the whole game up to now, start is where the puzzle begins,
@@ -44,15 +45,15 @@ addPage('puzzles', {
   arrows: (g, live) => mine(live) && P.hint === P.ply ? [arrowOf(g.fen(), want())] : [], // only after a hint
   enter() { if (!P) next(); },
   panel() {
-    const next = '<button class="go" data-do="next" title="enter">next puzzle</button>';
+    const next = '<button class="go" data-do="next" title="enter">next puzzle</button>', look = '<button data-do="analyze" title="a">analyze</button>';
     if (!P) return `<p class="soft" aria-live="polite">${loading ? 'loading' : 'no puzzles right now'}</p>${loading ? '' : next}`;
     const top = !P.done ? `${P.side === 'w' ? 'white' : 'black'} to move` : P.rating ? `<span class="soft">rating ${P.rating}</span>` : '&nbsp;';
     const text = loading ? 'loading' : P.done ? 'solved' : P.said || (P.moves.length > P.start ? 'right, go on' : 'find the best move');
     return `<p>${top}</p><p class="say ${loading ? 'soft' : P.done ? 'good' : P.said ? 'err' : 'soft'}" aria-live="polite">${text}</p>
-    <div class="row mid">${next}${P.done ? '' : '<button class="bare" data-do="hint" title="h">hint</button>'}</div>`;
+    <div class="row mid">${next}${look}${P.done ? '' : '<button class="bare" data-do="hint" title="h">hint</button>'}</div>`;
   },
   key(e) {
-    if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) this.do.next(); else if (e.key === 'h') this.do.hint();
+    if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) this.do.next(); else if (e.key === 'a') this.do.analyze(); else if (e.key === 'h') this.do.hint();
   },
-  do: { next, hint() { if (!mine(true)) return; P.hint = P.ply = P.moves.length; show(); } },
+  do: { next, analyze() { if (P && !loading) openAnalysis(LONDON, P.moves, P.ply, '#puzzles'); }, hint() { if (!mine(true)) return; P.hint = P.ply = P.moves.length; show(); } },
 });

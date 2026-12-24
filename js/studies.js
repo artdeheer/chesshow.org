@@ -27,8 +27,9 @@ export const openAnalysis = (id, moves, ply, back) => { A = { id, moves: [...mov
 export const openLines = id => { A = null; go('#study-' + id); };
 function openLine(st, l) { A = { id: st.id, moves: [...l.m], ply: l.m.length, line: l.id }; }
 function freeMove(m) { A.moves = [...A.moves.slice(0, A.ply), m.san]; A.ply = A.moves.length; if (!A.back) A.line = null; show(); }
-const backTo = () => A?.back ? `<button class="bare" data-do="back">‹ back to ${A.back.startsWith('#play') ? 'flashplay' : A.back === '#review' ? 'the game' : 'games'}</button>` : '';
+const backTo = () => A?.back ? `<button class="bare" data-do="back">‹ back to ${A.back.startsWith('#play') ? 'flashplay' : A.back === '#review' ? 'the game' : A.back === '#puzzles' ? 'the puzzle' : 'games'}</button>` : '';
 function studyPanel(st) {
+  if (A.back === '#puzzles') return `<h2>analysis</h2><div class="row">${peopleButton()}</div>${peopleBox()}`; // a puzzle has nothing to do with a study
   const s = sel(st), small = st.lines.filter(l => l.small), main = st.lines.filter(l => !l.small), on = small.filter(l => isIn(st, l)).length;
   const row = l => `<li><button class="item" data-line="${l.id}"${A.line === l.id ? ' aria-current="true"' : ''}>${esc(l.t)}${l.small && st.checked ? `<span>after ${esc(numbered(l.m.slice(Math.max(0, l.cut - 1), l.cut), Math.max(0, l.cut - 1)))}</span>` : ''}</button><input type="checkbox" id="in-${l.id}" data-in="${l.id}" aria-label="use ${esc(l.t)} in flashplay"${isIn(st, l) ? ' checked' : ''}></li>`;
   return `<div class="stack"><h2>${esc(st.t)}</h2><div class="row"><button class="go" data-do="play">flashplay</button>${st.checked ? '' : `<div class="pick" role="group" aria-label="your colour">${[['w', 'white'], ['b', 'black']].map(([v, t]) => `<button data-side="${v}" aria-pressed="${st.side === v}">${t}</button>`).join('')}</div>`}${peopleButton()}</div></div>
