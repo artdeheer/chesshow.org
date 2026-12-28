@@ -30,7 +30,7 @@ tidyCfg();
 export const saveCfg = () => save('settings', cfg);
 export const prog = new Progress(read('progress') || {});
 export const saveProg = () => save('progress', prog.s);
-export const mini = read('minigames') || {}; // the best streak in each minigame
+export const mini = read('minigames') || {}; // what you reached in each minigame, by its id: the best streak, or the puzzles you solved
 export const saveMini = () => save('minigames', mini);
 
 // The names and moves of the lines are enough for the list. The positions take longer, so they wait until you open the study.

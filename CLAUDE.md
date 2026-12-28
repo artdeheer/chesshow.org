@@ -17,13 +17,13 @@ The owner chose these two. Use them as they are; don't draw, generate or pick an
 
 | Use | File | What it is |
 |---|---|---|
-| Logo: site header, about page, README, anything 48px or larger | `img/logo.svg` | Knight with a block mane and a question mark for a tail (design H2) |
-| Favicon and app icons, anything smaller than 48px | `img/favicon.svg` | The same knight as a plain silhouette, no mane (design H5), yellow on a dark grey rounded square |
+| Logo: site header, about page, README, anything 48px or larger | `img/logo.svg` | Knight in the shape of a question mark: small ear, block mane, a neck that narrows to a tip, and a round dot (design T7) |
+| Favicon and app icons, anything smaller than 48px | `img/favicon.svg` | The same knight without the mane, with a thicker neck and a larger eye and dot, yellow on a dark grey rounded square |
 
 - **The logo in the site is the accent colour**, in every theme, through `--logo` in `theme.css`. No gradient, shadow or outline. The favicon has the same yellow and grey as the dark theme (`--accent` and `--bg`), written in the file itself because it can't read `theme.css`.
 - Browsers hold on to an old favicon: after changing it, raise the number behind `favicon.svg?v=` in `index.html`.
 - `logo.svg` uses `currentColor`, so put the SVG inline in the HTML and set its `color` in CSS, through a name in `theme.css`. In an `<img>` it is always black.
-- Don't redraw, stretch, rotate, mirror or crop them, and don't add a base under the knight. The tail and its dot are part of the logo. Keep some empty space around it.
+- Don't redraw, stretch, rotate, mirror or crop them, and don't add a base under the knight. The dot is part of the logo. Keep some empty space around it.
 - For another format or size (PNG, `.ico`, apple-touch-icon), export it from these SVGs.
 
 ## Test before every commit
@@ -45,7 +45,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 | Content: lines and explanations | `data/`, `tools/` |
 | Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/puzzles.js`, `js/board.js`, `js/people.js`, `js/explore.js`, `js/branches.js`, `js/stats.js` |
 | Games: import and review | `js/games.js`, `js/remote.js`, `js/engine.js` |
-| Minigames: the list and blind guessing | `js/minigames.js`, `js/blind.js` |
+| Minigames: the list, blind guessing and crazy puzzles | `js/minigames.js`, `js/blind.js`, `js/crazy.js` |
 | Shared, one agent at a time | `js/core.js`, `js/state.js`, `js/ui.js`, `js/app.js`, `js/settings.js`, `css/`, `index.html`, `tests/` |
 
 - Work on your own branch in your own git worktree. Stay in your own files. If you need a change in a shared file, make it a small separate commit.
@@ -67,6 +67,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - `stats.js`: how often moves are played, from `data/stats.json`, otherwise live from Lichess with a login. Never show a percentage that doesn't come from there. `data/extra.json` says whether `stats.json` exists, because asking for a missing file gives an error in the console. `tools/fetch_stats.py` writes both; never make up a `stats.json`.
 - The analysis of a puzzle shows no arrows, moves or best line until you ask (`secret()` in `studies.js`).
 - `minigames.js`: the list of minigames and their pages. `blind.js` makes the random boards for blind guessing, without page code; the number of pieces and seconds are at its top.
+- `crazy.js`: the minigame crazy puzzles. `data/crazy.json` comes from `tools/build_crazy.py`, which verifies every mate by exhaustive search; don't edit the positions or solutions by hand (titles are fine, but put them in the script too). The page trusts that until the last move only one move keeps the mate in time.
 - `engine.js` runs one Stockfish search at a time. A new search cancels the old one, which then returns `null`.
 
 ## Known limits

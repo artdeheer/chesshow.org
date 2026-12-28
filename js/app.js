@@ -7,6 +7,7 @@ import './flashplay.js';
 import './games.js';
 import './puzzles.js';
 import './minigames.js';
+import './crazy.js';
 import './settings.js';
 
 const st = () => { const { id } = here(); return id && study(id); };

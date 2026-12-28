@@ -17,7 +17,7 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 - **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
 - **Under the board:** in flashplay and puzzles there are buttons for a hint, analyzing, taking back a move (in flashplay, after the line) and flipping the board; in a game review for stepping through the game and flipping. The names show when you point at them.
 - **Puzzles:** one puzzle at a time from Lichess, or from a small built-in set when Lichess can't be reached. The arrow only appears when you ask for a hint, and the analysis of a puzzle shows no moves until you ask for them.
-- **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square.
+- **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square. Crazy puzzles are positions that would never happen in a game, such as ten queens against a knight, with a forced mate in 1 to 5.
 
 Your progress and settings can be saved as a backup file and loaded again, under settings.
 
@@ -43,7 +43,9 @@ npm test
 
 After changing the lines, run `python3 tools/build_replies.py` as well. It looks for Black replies the lines don't cover and writes White's answers to `data/replies.json`. That takes about 20 minutes.
 
-Both tools build the London unless you name another study from `STUDIES` in `tools/build_lines_engine.py`, which also says whose moves are learned. Evaluations in the data files are always from White's side.
+The crazy puzzles come from `python3 tools/build_crazy.py` (needs `gcc`, about 13 minutes); `--verify` only checks the ones that are there.
+
+The two tools for lines build the London unless you name another study from `STUDIES` in `tools/build_lines_engine.py`, which also says whose moves are learned. Evaluations in the data files are always from White's side.
 
 `data/openings.json` comes from https://github.com/lichess-org/chess-openings (public domain). Rebuild it with `python3 tools/build_openings.py FOLDER`, where the folder holds that project's `a.tsv` to `e.tsv`.
 

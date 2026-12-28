@@ -36,7 +36,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-blo
 /* drag this corner to resize the board */
 #stage{position:relative}#grip{position:absolute;right:-9px;bottom:-9px;width:22px;height:22px;z-index:6;cursor:nwse-resize;touch-action:none;opacity:.55;background:linear-gradient(135deg,transparent 58%,var(--text-soft) 58% 66%,transparent 66% 76%,var(--text-soft) 76% 84%,transparent 84%)}#grip:hover{opacity:1}@media(max-width:859px){#grip{display:none}}
 [data-view=play] #eval,[data-view=puzzles] #eval{display:none}[data-view=play] #stage,[data-view=puzzles] #stage{grid-template-columns:minmax(0,1fr)}
-[data-view=play] #panel,[data-view=puzzles] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}[data-view=play] #under,[data-view=puzzles] #under{padding-left:0}
+[data-view=play] #panel,[data-view=puzzles] #panel{justify-items:center;text-align:center;gap:20px}[data-view=play] #top{width:100%;max-width:620px;margin:auto}[data-view=play] #under,[data-view=puzzles] #under,[data-view=minigame-crazy] #under{padding-left:0}
 /* who is ahead: White fills from White's side */
 #eval{position:relative;background:var(--side-black);border-radius:4px;overflow:hidden}
 #eval i{position:absolute;inset:auto 0 0;height:var(--white,50%);background:var(--side-white);transition:height .3s}#eval.flip i{inset:0 0 auto}
@@ -130,7 +130,7 @@ button.press{gap:8px;box-shadow:var(--edge)}button.back{width:fit-content;max-wi
 .toolbar .press:focus-visible::after{display:block}@media(hover:hover){.toolbar .press:hover::after{display:block}}
 /* above the buttons in a review, so that the page doesn't grow */
 .steps .press::after{top:auto;bottom:calc(100% + 8px)}.steps .press:last-child::after{left:auto;right:0;translate:none}
-[data-view=puzzles] #above{display:grid;gap:4px;margin-bottom:14px;text-align:center;justify-items:center}[data-view=puzzles] #above p{height:1.55em;min-height:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-view=puzzles] #above,[data-view=minigame-crazy] #above{display:grid;gap:4px;margin-bottom:14px;text-align:center;justify-items:center}[data-view=puzzles] #above p,[data-view=minigame-crazy] #above p{height:1.55em;min-height:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-view=review] #under{display:flex;align-items:center;gap:16px}[data-view=review] #under .who{flex:1 0 auto;max-width:50%}.nav .steps{flex:0 0 254px;--tool:40px}.steps{flex:0 1 254px;flex-wrap:nowrap;gap:6px}.steps .press{flex:1}
 @media(max-width:560px){
   .toolbar:not(.steps) .press{flex:1;height:var(--tool-phone);flex-direction:column;gap:2px}.toolbar:not(.steps) small{display:block;font-size:var(--size-tiny);line-height:1.3;color:var(--text-soft)}.toolbar:not(.steps) .press::after{content:none}.toolbar .go{width:100%;margin:0}
@@ -166,19 +166,21 @@ progress{width:100%;height:6px;accent-color:var(--accent)}
 .item[aria-pressed=true]{color:var(--accent)}.item[aria-pressed=true]::after{content:"\2713"}
 @media(max-width:560px){.item .both{flex-direction:column;gap:0}.item .chosen{flex:none;width:100%;min-width:0;font-size:var(--size-small)}.study>.item{gap:6px}.lines{padding-left:18px}.lines .row{gap:0}.lines .row .bare{padding-inline:8px}.lines small{padding-right:8px}.lines label.check,.lines summary{margin-left:8px}}
 /* minigames: capitals in their own font. class san keeps chess moves as they are, since b and B mean different things */
-[data-view=minigames] #panel,[data-view=minigames] #panel button,[data-view^=minigame-] :is(#panel,#top),[data-view^=minigame-] :is(#panel,#top) button{font-family:var(--font-game);font-weight:var(--weight-strong);letter-spacing:var(--space-game);text-transform:uppercase}[data-view^=minigame] .san{font-family:var(--font);letter-spacing:0;text-transform:none}[data-view=minigames] .card b{font-size:1.1em}[data-view^=minigame-] #panel .none{letter-spacing:0}
+[data-view=minigames] #panel,[data-view=minigames] #panel button,[data-view^=minigame-] main,[data-view^=minigame-] main button{font-family:var(--font-game);font-weight:var(--weight-strong);letter-spacing:var(--space-game);text-transform:uppercase}[data-view^=minigame] .san{font-family:var(--font);letter-spacing:0;text-transform:none}[data-view=minigames] .card b{font-size:1.1em}[data-view^=minigame-] #panel .none{letter-spacing:0}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}.cards li{display:flex}
 button.card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;padding:24px 16px;border-radius:var(--radius);background:var(--bg-alt);box-shadow:var(--edge);color:var(--text);transition:transform .1s}button.card svg{width:104px;height:96px;margin-bottom:8px}.card b{font-weight:var(--weight-strong)}.card span{color:var(--text-soft);font-size:var(--size-small)}
 button.card:hover{background:var(--bg-alt);color:var(--accent);transform:translateY(-2px)}button.card:active{transform:translateY(2px);box-shadow:none}
 .fold{fill:none;stroke:var(--accent);stroke-width:5}.fold .gap{stroke:var(--bg-alt);stroke-width:8}.fold .tail{stroke-width:2.6;stroke-linecap:round}.card:hover .fold{stroke:var(--text)}
+.dizzy{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.dizzy circle{fill:var(--bg-alt);stroke:none}.card:hover .dizzy{stroke:var(--text)}
 @media(prefers-reduced-motion:reduce){button.card{transition:none;transform:none!important}}
-[data-view=minigames] main{max-width:var(--page-text)}[data-view=minigames] #play,[data-view=minigame-blind] #eval{display:none}
-[data-view=minigame-blind] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),var(--board-size));margin:auto}[data-view=minigame-blind] #stage{grid-template-columns:minmax(0,1fr)}
-[data-view=minigame-blind] #top{width:100%;max-width:620px;margin:auto}[data-view=minigame-blind] #panel{justify-items:center;text-align:center;gap:16px;min-height:200px}
+[data-view=minigames] main{max-width:var(--page-text)}[data-view=minigames] #play,[data-view^=minigame-] #eval{display:none}
+[data-view^=minigame-] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),var(--board-size));margin:auto}[data-view^=minigame-] #stage{grid-template-columns:minmax(0,1fr)}
+[data-view^=minigame-] #top{width:100%;max-width:620px;margin:auto}[data-view^=minigame-] #panel{justify-items:center;text-align:center;gap:16px;min-height:200px}
 #count,#ask,#told{font-size:var(--size-big)}#ask{outline:none}.streak{font-size:var(--size-small)}
 /* the pieces stand on the colour of a square, so that the black ones show in the dark theme too */
 .choices{display:grid;grid-template-columns:repeat(7,minmax(0,56px));gap:6px}.choices button{padding:0;aspect-ratio:1;background:var(--square-dark)}.choices button:hover{background:var(--square-light)}.choices svg{width:88%;display:block}
 .choices .none{grid-area:1/7/3/8;aspect-ratio:auto;font-size:var(--size-tiny);background:var(--bg-alt)}.choices .none:hover{background:var(--text)}
+.toolbar .piece,.toolbar .piece:hover{background:var(--square-dark)}.toolbar .piece:hover{background:var(--square-light)}.piece svg{height:88%;display:block}
 #own{width:7em}
 /* a small i that explains something */
 .note{position:relative;width:fit-content;gap:0;flex-wrap:nowrap}.info{display:flex;flex:none}.info button{min-height:36px;padding:0 8px;background:none;color:var(--text-soft)}.info button:hover,.info:focus-within button{color:var(--accent)}

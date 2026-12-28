@@ -273,12 +273,29 @@ test('minigames: blind guessing', async () => {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await page.keyboard.press('Enter'); layout = await pieces(); await ask.waitFor({ timeout: 8000 }); await shot('blind-ask-light');
   await page.click(`[data-piece=${layout[await asked()] === 'wq' ? 'bq' : 'wq'}]`); assert.match(await low('#told'), /^wrong, it was/); assert.match(await low('.streak'), /streak 0 . best 1/); await shot('blind-wrong-light');
   // leaving halfway stops the round
-  await begin.click(); await page.click('#top button'); await page.locator('#panel .card').waitFor(); assert.match(await low('#panel'), /best streak 1/); await page.goBack(); await begin.waitFor(); await wait(5300); assert.equal(await low('[data-do=look]'), 'start'); assert.deepEqual(await pieces(), {});
+  await begin.click(); await page.click('#top button'); await page.locator('#panel .card').first().waitFor(); assert.match(await low('#panel'), /best streak 1/); await page.goBack(); await begin.waitFor(); await wait(5300); assert.equal(await low('[data-do=look]'), 'start'); assert.deepEqual(await pieces(), {});
   await page.reload(); await begin.waitFor(); assert.equal(await page.evaluate(() => localStorage.minigames), '{"blind":1}');
+});
+test('minigames: crazy puzzles', async () => {
+  const low = async s => (await text(s)).toLowerCase(), all = load('crazy.json'), said = re => page.waitForFunction(r => new RegExp(r, 'i').test(document.querySelector('.say')?.textContent), re.source);
+  const move = async u => { await square(u.slice(0, 2)); await square(u.slice(2, 4)); }, arrows = () => page.locator('#arrows line').count(), saved = () => page.evaluate(() => JSON.parse(localStorage.minigames).crazy);
+  const pieces = () => page.locator('.pc').evaluateAll(l => l.map(e => e.dataset.s + e.dataset.p).sort().join()), layout = g => g.board().flat().filter(Boolean).map(x => x.square + x.color + x.type).sort().join();
+  const solve = async p => { const g = new Chess(p.fen); for (const [i, u] of p.m.entries()) { if (i % 2 === 0) { await move(u); if (u[4]) await page.click(`[data-promo=${u[4]}]`); } else await said(/^right, now/); g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); await wait(200); assert.equal(await pieces(), layout(g)); } await said(/^checkmate/); };
+  await page.evaluate(() => localStorage.removeItem('minigames')); await open('#minigames'); await page.reload(); await page.locator('.card', { hasText: 'crazy' }).click(); await said(/mate in/); const p = all[0], g = new Chess(p.fen);
+  assert.equal(await low('#above b'), p.t); assert.equal(await pieces(), layout(g)); assert.equal(await arrows(), 0); assert.ok(!await page.locator('#eval').isVisible()); await shot('crazy');
+  // a wrong move goes back, a hint shows the arrow
+  const wrong = g.moves({ verbose: true }).find(m => !m.promotion && m.from + m.to !== p.m[0].slice(0, 4) && !m.san.endsWith('#')); await move(wrong.from + wrong.to);
+  await said(/^not .*, try again/); assert.equal(await page.locator('.say .san').textContent(), wrong.san); assert.equal(await pieces(), layout(g)); assert.equal(await arrows(), 0); await shot('crazy-wrong');
+  await page.click('[data-do=hint]'); assert.equal(await arrows(), 1); await shot('crazy-hint'); await solve(p); assert.match(await low('#top'), /1 solved/); assert.deepEqual(await saved(), { total: 1, done: [p.id] }); await shot('crazy-solved');
+  await page.keyboard.press('Enter'); await said(/mate in/); assert.equal(await low('#above b'), all[1].t);
+  // a solved one doesn't come back until all are done; here only one with a knight for a pawn is left
+  const k = all.find(p => p.m.some(u => u[4] === 'n')); await page.evaluate(done => localStorage.setItem('minigames', JSON.stringify({ crazy: { total: 60, done } })), all.filter(x => x !== k).map(x => x.id));
+  await page.reload(); await said(/mate in/); assert.equal(await low('#above b'), k.t); await solve(k); await page.click('[data-do=next]'); await said(/mate in/); assert.deepEqual(await saved(), { total: 61, done: [] });
+  await page.click('#top button'); await page.locator('.card').first().waitFor(); assert.match(await low('#panel'), /61 solved/);
 });
 test('nothing sticks out on a phone, and no script errors', async () => {
   await page.setViewportSize({ width: 390, height: 780 });
-  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'settings', 'minigames', 'minigame-blind']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); if (h.startsWith('play') || h === 'puzzles') assert.ok(await page.locator('.toolbar small').first().isVisible()); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
+  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'settings', 'minigames', 'minigame-blind', 'minigame-crazy']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); if (h.startsWith('play') || h === 'puzzles' || h === 'minigame-crazy') assert.ok(await page.locator('.toolbar small').first().isVisible()); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
   await open('#studies'); await page.fill('#find', 'king'); await fold('kings-indian-defense').or(page.locator('[data-fold]').first()).first().click(); await page.locator('[data-options]').first().click(); await page.locator('[data-in]').nth(1).check(); await page.locator('[data-small] summary').first().click();
   await shot('phone-studies-options'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await page.fill('#find', ''); await fold('london-system').click(); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await fold('london-system').scrollIntoViewIfNeeded(); await shot('phone-studies-light');

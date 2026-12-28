@@ -193,3 +193,22 @@ test('the tree merges the lines, keeps what you did apart and shows where you ar
   const off = treeRows(tree, x => x.lines.includes(setup), ['d4', 'd5', 'h4', 'h5']); assert.equal(off.rows[0].rows.length, 2); assert.deepEqual(off.rows[0].rows[1].nodes.map(x => x.san), ['h4', 'h5']); assert.ok(off.rows[0].rows[1].off);
   const all = treeRows(tree, () => true); assert.equal(all.rows[0].nodes.length, 1); assert.ok(all.rows[0].leaves > 500);
 });
+test('crazy puzzles: every position loads, and the solution is a forced mate in exactly n', () => {
+  const all = load('crazy.json'), ids = new Set(all.map(p => p.id)); assert.ok(all.length >= 40); assert.equal(ids.size, all.length); assert.equal(new Set(all.map(p => p.t)).size, all.length);
+  assert.ok(all.some(p => p.fen.includes(' b ')) && all.some(p => p.m.some(u => u[4] === 'n')));
+  const uci = m => m.from + m.to + (m.promotion || '');
+  // Can the side to move force mate within n? Only for 1 and 2: the build script searches the longer ones.
+  const winners = (g, n) => g.moves({ verbose: true }).filter(m => (n > 1 || m.san.endsWith('#')) && (g.move(m), true) && [g.isCheckmate() || (n > 1 && !g.isStalemate() && lost(g, n - 1)), g.undo()][0]);
+  const lost = (g, n) => g.moves({ verbose: true }).every(m => { g.move(m); const ok = winners(g, n).length > 0; g.undo(); return ok; });
+  for (const p of all) {
+    const g = new Chess(p.fen), them = new Chess(p.fen.replace(/ [wb] /, x => x === ' w ' ? ' b ' : ' w ')); assert.ok(!them.isCheck(), p.id); assert.equal(p.m.length, 2 * p.n - 1, p.id);
+    if (p.n <= 2) assert.deepEqual(winners(g, p.n).map(uci), [p.m[0]], p.id);
+    if (p.n === 2) assert.equal(winners(g, 1).length, 0, p.id);
+    p.m.forEach((u, i) => {
+      const left = p.n - (i >> 1); assert.ok(!g.isGameOver() || g.isInsufficientMaterial(), p.id);
+      if (i % 2 === 0 && left === 1) assert.ok(winners(g, 1).some(m => uci(m) === u), p.id); else if (i % 2 === 0) assert.equal(winners(g, 1).length, 0, p.id);
+      const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); g.undo(); g.move(m.san); assert.equal(uci(g.history({ verbose: true }).at(-1)), u, p.id); // the page replays the moves as text
+    });
+    assert.ok(g.isCheckmate(), p.id);
+  }
+});

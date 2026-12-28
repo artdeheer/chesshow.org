@@ -3,7 +3,7 @@
 // A page is an object registered with addPage(). app.js calls these, all optional except panel():
 //   tab            which item in the navigation lights up
 //   path           true if the address holds a study, like #study-london-system
-//   cur()          what's on the board: { moves, ply }
+//   cur()          what's on the board: { moves, ply }, and fen if it doesn't start from the first position
 //   side(st)       'w' or 'b': who sits at the bottom
 //   open(st)       runs before drawing; return true to stop, when it goes elsewhere
 //   top(st), above(st), under(st), panel(st)    HTML at the top, right above, under and next to the board
@@ -32,7 +32,7 @@ export const page = () => pages[here().name];
 export const go = h => { location.hash === h ? show() : location.hash = h; };
 
 /* ---------- the board ---------- */
-export const at = (c, p = c.ply) => { const g = new Chess(); c.moves.slice(0, p).forEach(m => g.move(m)); return g; };
+export const at = (c, p = c.ply) => { const g = new Chess(c.fen); c.moves.slice(0, p).forEach(m => g.move(m)); return g; };
 export const arrowOf = (fen, san) => { const m = new Chess(fen).move(san); return { from: m.from, to: m.to }; };
 export const board = new Board($('#board'), m => page().move?.(m));
 // The corner of the board changes its size on every page; it's remembered, and never gets taller than the window.
