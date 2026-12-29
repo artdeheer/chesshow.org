@@ -23,7 +23,7 @@ The owner chose these two. Use them as they are; don't draw, generate or pick an
 - **The logo in the site is the accent colour**, in every theme, through `--logo` in `theme.css`. No gradient, shadow or outline. The favicon has the same yellow and grey as the dark theme (`--accent` and `--bg`), written in the file itself because it can't read `theme.css`.
 - Browsers hold on to an old favicon: after changing it, raise the number behind `favicon.svg?v=` in `index.html`.
 - `logo.svg` uses `currentColor`, so put the SVG inline in the HTML and set its `color` in CSS, through a name in `theme.css`. In an `<img>` it is always black.
-- The owner asked for a short hop of the logo when the first page opens (`body.hello` in `style.css`); it has to end as the exact logo. For that the dot is a path of its own in `index.html`, the shapes are the same.
+- The owner asked for a short animation of the logo when the first page opens: the dot falls, and the knight flows out of it (`js/hello.js`, `body.hello` in `style.css`). It has to end as the exact logo. For that the dot is a path of its own in `index.html`, the shapes are the same.
 - Apart from that, don't redraw, stretch, rotate, mirror or crop them, and don't add a base under the knight. The dot is part of the logo. Keep some empty space around it.
 - For another format or size (PNG, `.ico`, apple-touch-icon), export it from these SVGs.
 

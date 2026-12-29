@@ -12,6 +12,7 @@ import './mystats.js';
 import './minigames.js';
 import './crazy.js';
 import './settings.js';
+import { hello } from './hello.js';
 
 const st = () => { const { id } = here(); return id && study(id); };
 const main = $('main');
@@ -35,9 +36,7 @@ addEventListener('keydown', e => {
   else p.key?.(e);
 });
 
-// The little hop of the logo: when you open the first page, and when you press the logo.
-$('#logo').addEventListener('animationend', e => { if (e.target.tagName === 'H1') document.body.classList.remove('hello'); });
-$('#logo').addEventListener('click', () => { const c = document.body.classList; c.remove('hello'); void document.body.offsetWidth; c.add('hello'); });
+$('#logo').addEventListener('click', hello); // again when you press the logo
 
 let was = null;
 function navigated() {
@@ -52,3 +51,4 @@ const problem = await remote.finishLogin().catch(e => 'Lichess login failed: ' +
 if (problem) say(problem);
 if (remote.auth() && !cfg.liUser) { cfg.liUser = remote.auth().name; saveCfg(); }
 navigated();
+if (document.body.classList.contains('hello')) hello();
