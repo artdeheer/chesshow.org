@@ -23,7 +23,7 @@ export function api(request, env) {
   return request.method === 'POST' ? likes.onRequestPost({ request, env }) : likes.onRequestGet({ request, env });
 }
 export function serve(env, seen = () => null) { // seen(request, url) may answer something else
-  const headers = Object.fromEntries(readFileSync(join(root, '_headers'), 'utf8').split('\n').slice(1).filter(Boolean).map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
+  const headers = Object.fromEntries(readFileSync(join(root, '_headers'), 'utf8').split('\n').slice(1).filter(l => l.includes(':')).map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
   return http.createServer(async (q, r) => {
     const url = new URL(q.url, 'http://' + q.headers.host), p = normalize(decodeURIComponent(url.pathname));
     if (p.startsWith('/api/')) {

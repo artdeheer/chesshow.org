@@ -272,6 +272,7 @@ test('every file has the version that belongs to what is in it (python3 tools/bu
   const html = readFileSync(at('index.html'), 'utf8'), { imports } = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/s)[1]);
   for (const f of readdirSync(at('js/')).filter(f => f.endsWith('.js'))) assert.ok(imports['./js/' + f], f);
   for (const [k, v] of Object.entries(imports)) assert.equal(v, k + '?v=' + hash(k), k);
+  assert.doesNotMatch(html, /<link rel="(module)?preload"/); assert.match(readFileSync(at('_headers'), 'utf8'), /\n {2}! Link\n/); // no list ahead of the page, see index.html
   for (const page of ['index.html', 'privacy.html', 'terms.html']) for (const [, f, v] of readFileSync(at(page), 'utf8').matchAll(/(?:href|src)="((?:js|css|data|vendor)\/[^"?]+)(?:\?v=(\w+))?"/g)) assert.equal(v, hash(f), page + ' ' + f);
   for (const [, code] of html.matchAll(/<script(?: type="importmap")?>(.*?)<\/script>/gs)) assert.ok(readFileSync(at('_headers'), 'utf8').includes(createHash('sha256').update(code).digest('base64')));
 });
