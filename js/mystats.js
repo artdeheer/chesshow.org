@@ -49,7 +49,7 @@ async function load() {
   working = false; draw();
 }
 const points = () => G.site === 'lichess' ? li?.user === lower(cfg.liUser) && li.kinds[G.kind] || [] : com?.user === lower(cfg.user) ? com.list.toReversed().flatMap(m => com.months[m]?.[G.kind] || []) : [];
-const said = () => spots.length ? `<b>${signed(spots.at(-1)[2] - spots[0][2])}</b> <small>${span === 'all' ? 'since ' + spots[0][3] : SPANS[span][1]}</small>` : '&nbsp;';
+const said = () => spots.length ? `<b>${signed(spots.at(-1)[2] - spots[0][2])}</b> <small>${span === 'all' || spots[0][0] > 0 ? 'since ' + spots[0][3] : SPANS[span][1]}</small>` : '&nbsp;';
 function plot() {
   const p = period(points(), span, saved()[G.site]?.[G.kind]); if (!p.length) { spots = []; return `<p class="soft">${working ? '' : gone ? '' : 'no games in this period'}</p>`; }
   const g = graph(p, span); spots = g.spots; return g.html;
