@@ -12,11 +12,12 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 
 ## What it does
 
-- **Studies:** the first page has your favourites; the big plus opens a window with all openings to add more. A study is a board with a panel beside it, and a switch between analysis and flashcards; the board stays where it is. Analysis lists the moves people play from the position on the board with their percentage, and under each move the lines it leads to. Press a line to give it a colour of its own, also for its arrow. A button shows all branches as a tree.
+- **Studies:** the first page has your favourites; the big plus opens a window with all openings to add more. A study is a board with a panel beside it, and a switch between analysis and flashcards; the board stays where it is. Analysis lists the lines that are still possible from the position on the board, the most played on top; press a line to give it a colour of its own and an arrow. A second tab has the moves people play. A button shows all branches as a tree.
 - **Flashcards:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. Choose the line you play in the list, or all lines mixed.
 - **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
 - **The board:** draw arrows and circles with the right mouse button (with shift, alt or both for other colours); a click removes them. The buttons under it show their names when you point at them, and on a phone as words.
-- **Puzzles:** from Lichess, near your own puzzle rating, or from a small built-in set without ratings when Lichess can't be reached. The first hint names the piece and the second shows the move. One hint counts as half a point, a mistake or two hints as none.
+- **Puzzles:** from Lichess, near your own puzzle rating, or from a small built-in set without ratings when Lichess can't be reached. The first hint names the piece and the second shows the move. One hint counts as half a point, a mistake or two hints as none. Time mode gives you one minute for as many puzzles as you can, from easy to hard, with at most three mistakes.
+- **Stats:** your ratings on chess.com and Lichess, puzzles, records, studies, games and minigames on one page.
 - **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square. Crazy puzzles are positions that would never happen in a game, such as ten queens against a knight, with a forced mate in 1 to 5.
 
 Your progress and settings can be saved as a backup file and loaded again, under settings.

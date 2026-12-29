@@ -121,13 +121,31 @@ export async function explorer(fen, rating) {
 // A puzzle near this rating, or null if Lichess doesn't give a usable one; the page then has its own. They come ten at a time and
 // the nearest one goes first, so most puzzles need no request. Asked without the login: then the difficulty counts from 1500.
 let pause = 0, pool = []; const had = new Set();
-export async function puzzle(rating) {
-  if (pool.length < 5 && Date.now() >= pause) try {
-    const r = await fetch(LI + '/api/puzzle/batch/mix?' + new URLSearchParams({ nb: 10, difficulty: difficulty(rating) }), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+async function batch(nb, level) {
+  if (Date.now() < pause) return []; const out = [];
+  try {
+    const r = await fetch(LI + '/api/puzzle/batch/mix?' + new URLSearchParams({ nb, difficulty: level }), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     if (r.status === 429) pause = Date.now() + 6e4; // Lichess asks to wait a minute
     if (r.ok) for (const { game, puzzle: p } of (await r.json()).puzzles) {
-      const q = readPuzzle(game.pgn, p.solution); if (q && p.rating && !had.has(p.id)) had.add(p.id) && pool.push({ ...q, id: String(p.id), rating: Math.round(p.rating) });
+      const q = readPuzzle(game.pgn, p.solution); if (q && p.rating && !had.has(p.id)) had.add(p.id) && out.push({ ...q, id: String(p.id), rating: Math.round(p.rating) });
     }
   } catch {}
+  return out;
+}
+export async function puzzle(rating) {
+  if (pool.length < 5) pool.push(...await batch(10, difficulty(rating)));
   const far = p => Math.abs(p.rating - rating); pool.sort((a, b) => far(a) - far(b)); return pool.shift() || null;
+}
+// For time mode: from easy to hard. One request after the other, as Lichess asks.
+export async function puzzleSet() {
+  const out = []; for (const [nb, level] of [[8, 'easiest'], [10, 'normal'], [12, 'hardest']]) out.push(...await batch(nb, level));
+  return out.sort((a, b) => a.rating - b.rating);
+}
+
+// Your ratings now, by kind of game: { blitz: 1500, ... }. Public, so without a login.
+export async function ratings(site, user) {
+  const u = encodeURIComponent(user.trim().toLowerCase()), com = site === 'chesscom';
+  const r = await fetch(com ? `https://api.chess.com/pub/player/${u}/stats` : `${LI}/api/user/${u}`, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw fail(com ? 'Chess.com' : 'Lichess', r, user);
+  const d = await r.json(), kinds = com ? ['bullet', 'blitz', 'rapid', 'daily'] : ['bullet', 'blitz', 'rapid', 'classical', 'puzzle'];
+  return Object.fromEntries(kinds.map(k => [k, com ? d['chess_' + k]?.last?.rating : d.perfs?.[k]?.games ? d.perfs[k].rating : null]).filter(([, v]) => v > 0));
 }

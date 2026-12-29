@@ -4,6 +4,7 @@ import { $, addPage, show, say, messageLine, info, icon } from './ui.js';
 import * as flashplay from './flashplay.js';
 import { play } from './sound.js';
 
+const KEPT = ['puzzleRating', 'rush']; // also in a backup, and erased with the rest
 const THEMES = ['dark', 'light']; // each one is a block in css/theme.css; the first is the default, and ICONS in ui.js has a picture for each
 const setTheme = t => { cfg.theme = t; document.documentElement.dataset.theme = t; saveCfg(); };
 const RATINGS = [['lichess', 'lichess account'], ['chesscom', 'convert from chess.com'], ['own', 'set it myself']];
@@ -26,7 +27,7 @@ const settingsView = () => `<h2>settings</h2>
 async function importFile(f) {
   try {
     const d = JSON.parse(await f.text()); if (!d.progress?.cards || !d.progress?.done) throw 0;
-    prog.s = d.progress; saveProg(); Object.assign(cfg, d.settings); tidyCfg(); Object.assign(mini, d.minigames); saveMini(); if (d.puzzleRating) save('puzzleRating', d.puzzleRating); setTheme(cfg.theme || THEMES[0]); flashplay.reset(); say('Backup loaded.'); show();
+    prog.s = d.progress; saveProg(); Object.assign(cfg, d.settings); tidyCfg(); Object.assign(mini, d.minigames); saveMini(); for (const k of KEPT) if (d[k]) save(k, d[k]); setTheme(cfg.theme || THEMES[0]); flashplay.reset(); say('Backup loaded.'); show();
   } catch { say('That file isn\'t a backup from this site.'); }
 }
 
@@ -38,8 +39,8 @@ addPage('settings', {
     if (e.id === 'own') { const n = parseInt(e.value); cfg.ownRating = n ? Math.max(400, Math.min(3500, n)) : null; saveCfg(); show(); }
   },
   do: {
-    export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ progress: prog.s, settings: cfg, minigames: mini, puzzleRating: read('puzzleRating') })], { type: 'application/json' })); a.download = 'chesshow-backup.json'; a.click(); },
+    export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ progress: prog.s, settings: cfg, minigames: mini, ...Object.fromEntries(KEPT.map(k => [k, read(k)])) })], { type: 'application/json' })); a.download = 'chesshow-backup.json'; a.click(); },
     import() { $('#file').click(); },
-    reset() { if (!confirmReset) { confirmReset = true; return show(); } prog.s = { cards: {}, done: {} }; saveProg(); Object.keys(mini).forEach(k => delete mini[k]); saveMini(); save('puzzles', null); save('puzzleRating', null); flashplay.reset(); confirmReset = false; say('Progress erased.'); show(); },
+    reset() { if (!confirmReset) { confirmReset = true; return show(); } prog.s = { cards: {}, done: {} }; saveProg(); Object.keys(mini).forEach(k => delete mini[k]); saveMini(); save('puzzles', null); KEPT.forEach(k => save(k, null)); flashplay.reset(); confirmReset = false; say('Progress erased.'); show(); },
   },
 });

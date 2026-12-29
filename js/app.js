@@ -6,6 +6,8 @@ import './studies.js';
 import './flashplay.js';
 import './games.js';
 import './puzzles.js';
+import './rush.js';
+import './mystats.js';
 import './minigames.js';
 import './crazy.js';
 import './settings.js';

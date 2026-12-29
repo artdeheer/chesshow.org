@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -63,6 +63,8 @@ test.before(async () => {
     if (u.endsWith('/games/' + month(now - DAY))) return send({ games: GAMES.map((g, i) => chessCom(g, i, now - DAY + i * 1000)) });
     if (u.includes('/api/games/user/')) return r.fulfill({ body: LICHESS.map(g => JSON.stringify(g) + '\n').join(''), contentType: 'application/x-ndjson', headers: cors });
     if (u.includes('lichess.org/oauth')) { const q = new URL(u).searchParams; return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(q.get('redirect_uri') + '?code=abc&state=' + q.get('state'))})</script>` }); }
+    if (u.endsWith('/pub/player/tester/stats')) return send({ chess_blitz: { last: { rating: 1512, date: 1, rd: 40 }, best: { rating: 1600 } }, chess_rapid: { last: { rating: 1580 } }, tactics: {} });
+    if (u.endsWith('/api/user/litester')) return send({ id: 'litester', username: 'LiTester', perfs: { blitz: { games: 40, rating: 1777, rd: 50 }, bullet: { games: 0, rating: 1500, prov: true }, puzzle: { games: 9, rating: 1888 } } });
     if (u.includes('/api/token')) return send({ access_token: 'x' });
     if (u.includes('/api/account')) return send({ username: 'LiTester' });
     if (u.includes('/api/puzzle/batch/mix')) { puzzlesAsked++; level = new URL(u).searchParams.get('difficulty'); const p = puzzles.shift(); return p ? p === 429 ? r.fulfill({ status: 429, headers: cors }) : send({ puzzles: p }) : r.abort(); }
@@ -76,7 +78,7 @@ test.after(async () => { await browser?.close(); server.close(); });
 test('studies: the London on a card, and its page is an analysis board', async () => {
   await open(''); await shot('studies'); assert.equal(await page.locator('.card').count(), 2); assert.match(await text('.card >> nth=0'), /london system\s+0% learned/i); assert.equal(await page.locator('.mini svg').count(), 32);
   await page.click('[data-open]'); await page.waitForFunction(() => document.querySelector('#eng')?.textContent.startsWith('best'));
-  assert.match(await page.getAttribute('#eval', 'aria-label'), /equal|ahead/); assert.ok(await page.locator('.group').count() > 4); await shot('study');
+  assert.match(await page.getAttribute('#eval', 'aria-label'), /equal|ahead/); assert.ok(await page.locator('.ln').count() > 20); await shot('study');
   await page.click('[data-step="-999"]'); await square('e2'); await square('e4'); assert.match(await text('#under'), /e4/);
 });
 const stage = () => page.locator('#board').boundingBox(), line = () => page.locator('#card p').first().innerText();
@@ -152,23 +154,22 @@ test('studies: what older versions saved still works', async () => {
   await open('#settings'); await page.setInputFiles('#file', file({ 'london-system': { off: [], on: ['r-d4-c6'] } })); await page.locator('#msg', { hasText: 'loaded' }).waitFor(); await open('#play-london-system'); await page.locator('[data-line]').first().waitFor(); assert.ok((await played1()).includes('r-d4-c6')); await page.evaluate(() => localStorage.removeItem('puzzleRating'));
   assert.deepEqual(await page.evaluate(() => Object.keys(JSON.parse(localStorage.progress).done)), Object.keys(JSON.parse(progress).done)); await old({}); await page.reload();
 });
-const mv = san => page.locator(`.mv[data-san="${san}"]`), arrowCount = () => page.locator('#arrows>g').count(), group = san => page.locator('.group', { has: mv(san) }), picked = () => page.locator('.ln[aria-pressed=true]');
+const mv = san => page.locator(`.mv[data-san="${san}"]`), arrowCount = () => page.locator('#arrows>g').count(), toMoves = async () => { await page.locator('.modes').waitFor(); await page.click('[data-view=moves]'); }, picked = () => page.locator('.ln[aria-pressed=true]');
 test('study: the moves of the lines, without statistics', async () => {
-  await old({}); await open('#studies'); await page.reload(); await open('#study-london-system'); await mv('d5').waitFor(); assert.equal(asked, 0);
-  assert.ok(await page.locator('.mv').count() > 4); assert.equal(await arrowCount(), 4); assert.equal(await picked().count(), 4); assert.doesNotMatch(await text('#view'), /%/); assert.match(await group('d5').innerText(), /The full setup/);
+  await old({}); await open('#studies'); await page.reload(); await open('#study-london-system'); await toMoves(); await mv('d5').waitFor(); assert.equal(asked, 0);
+  assert.ok(await page.locator('.mv').count() > 4); assert.equal(await arrowCount(), 5); assert.doesNotMatch(await text('#view'), /%/); assert.match(await mv('d5').innerText(), /The full setup/);
   await page.locator('[data-do=peopleLogin]').waitFor(); assert.match(await text('#under'), /Takes the centre/); await shot('study-no-login');
   await mv('Nf6').hover(); assert.equal(await page.locator('#arrows .on').getAttribute('data-arrow'), 'Nf6'); await mv('d5').focus(); assert.equal(await page.locator('#arrows .on').getAttribute('data-arrow'), 'd5');
   await mv('d5').focus(); await page.keyboard.press('Enter'); await mv('Bf4').waitFor(); assert.equal(await page.locator('.mv').count(), 1); // White has one move in the lines
 });
-test('study: every line you press gets a colour of its own', async () => {
-  await open('#study-london-system'); await page.click('[data-step="-999"]'); await page.click('[data-step="1"]'); await mv('Nf6').waitFor(); const ln = id => page.locator(`[data-pick="${id}"]`), dot = id => ln(id).locator('i').evaluate(e => getComputedStyle(e).backgroundColor), arrow = n => page.locator(`#arrows>g.c${n} line`).evaluate(e => getComputedStyle(e).stroke);
-  const lines = await page.locator('.ln[data-pick]').count(); await page.locator('[data-expand=d5]').click(); assert.ok(await page.locator('.ln[data-pick]').count() > lines);
-  await ln('h-file').click(); await ln('bf5-blunder').click(); assert.equal(await picked().count(), 6); assert.equal(await arrowCount(), 6); assert.equal(await page.locator('#arrows>g[data-arrow=d5]').count(), 3); await page.mouse.move(5, 5); await shot('study-colours');
-  const colours = await picked().locator('i').evaluateAll(l => l.map(e => getComputedStyle(e).backgroundColor)); assert.equal(new Set(colours).size, 6); assert.equal(await dot('h-file'), await arrow(4));
-  await mv('d5').click(); await mv('Bf4').waitFor(); assert.equal(await arrowCount(), 3); assert.equal(await dot('h-file'), await arrow(4)); // the same colour further on, and only what is still possible
-  assert.equal(await ln('dutch').count(), 0); for (let i = 0; i < 5; i++) await page.click('[data-step="1"]'); await page.locator('.group').first().waitFor(); await page.click('[data-step="-1"]'); await page.click('[data-step="-999"]'); await page.click('[data-step="1"]');
-  await ln('h-file').click(); assert.equal(await picked().count(), 5); await page.click('[data-do=mostPlayed]'); assert.equal(await picked().count(), 4); assert.equal(await page.locator('[data-do=mostPlayed]').count(), 0);
-  await mv('d5').click(); await mv('Bf4').waitFor();
+test('study: the lines from here, each with its own colour', async () => {
+  await page.click('[data-view=lines]'); await page.click('[data-step="-999"]'); await page.click('[data-step="1"]'); await page.locator('.ln').nth(5).waitFor(); const ln = id => page.locator(`[data-pick="${id}"]`), dot = id => ln(id).locator('i').evaluate(e => getComputedStyle(e).backgroundColor), arrow = n => page.locator(`#arrows>g.c${n} line`).evaluate(e => getComputedStyle(e).stroke);
+  assert.ok(await page.locator('.ln').count() > 27); assert.equal(await picked().count(), 1); assert.equal(await arrowCount(), 1); // only the first one, until you press others
+  await ln('h-file').click(); await ln('bf5-blunder').click(); await ln('dutch').click(); assert.equal(await picked().count(), 4); assert.equal(await arrowCount(), 4); assert.equal(await page.locator('#arrows>g[data-arrow=d5]').count(), 3); await page.mouse.move(5, 5); await shot('study-colours');
+  const colours = await picked().locator('i').evaluateAll(l => l.map(e => getComputedStyle(e).backgroundColor)); assert.equal(new Set(colours).size, 4); assert.equal(await dot('h-file'), await arrow(1));
+  await page.click('[data-step="1"]'); await page.click('[data-step="1"]'); await ln('early-bf5').waitFor(); assert.equal(await arrowCount(), 3); assert.equal(await dot('h-file'), await arrow(1)); assert.equal(await ln('dutch').count(), 0); // the same colour further on, and only what is still possible
+  await page.click('[data-step="-999"]'); await page.click('[data-step="1"]'); await ln('dutch').click(); assert.equal(await picked().count(), 3); for (const id of ['h-file', 'bf5-blunder', 'setup']) await ln(id).click(); assert.equal(await arrowCount(), 0); await ln('setup').click(); assert.equal(await arrowCount(), 1);
+  await toMoves(); await mv('d5').click(); await mv('Bf4').waitFor();
 });
 test('study: a move that is no arrow, off the lines, back again, and a transposition', async () => {
   await square('h2'); await square('h4'); await page.locator('.mv em').first().waitFor(); assert.match(await text('.where'), /not in this study/); assert.ok(await page.locator('.mv').count() <= 3); assert.equal(await page.locator('#arrows .eng').count(), await page.locator('.mv').count());
@@ -177,7 +178,7 @@ test('study: a move that is no arrow, off the lines, back again, and a transposi
   await page.click('[data-step="-1"]'); await mv('Bf4').click(); await mv('Nf6').waitFor(); assert.doesNotMatch(await text('.where'), /not in/); assert.equal(await page.locator('.mv em').count(), 0);
   // 1.d4 d5 2.Nf3 Nf6 3.Bf4 e6 4.e3 is in the lines by another way
   await page.click('[data-step="-1"]'); for (const [a, b] of ['g1f3', 'g8f6', 'c1f4', 'e7e6', 'e2e3', 'c7c5', 'c2c3', 'b8c6', 'b1d2'].map(u => [u.slice(0, 2), u.slice(2)])) { await square(a); await square(b); }
-  assert.doesNotMatch(await text('.where'), /not in/); assert.match(await text('.where'), /The full setup/); await mv('Bd6').waitFor(); assert.match(await group('Bd6').innerText(), /The full setup/);
+  assert.doesNotMatch(await text('.where'), /not in/); assert.match(await text('.where'), /The full setup/); await mv('Bd6').waitFor(); assert.match(await mv('Bd6').innerText(), /The full setup/);
   await mv('Bd6').click(); await mv('Bg3').click(); assert.match(await text('.moves'), /Bg3/);
 });
 test('study: the window with the branches', async () => {
@@ -190,13 +191,14 @@ test('study: the window with the branches', async () => {
 test('study: percentages from data/stats.json, without a login', async () => {
   const k = key(new Chess('rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1').fen()), json = j => r => r.fulfill({ json: j });
   await page.route('**/data/extra.json', json({ stats: 'x' })); await page.route('**/data/stats.json*', json({ groups: ['1000,1200', '1400,1600'], pos: { [k]: ['10,d5,10', '1000,Nf6,600,d5,300,b5,95,h6,2'] } }));
-  await open('#studies'); await page.reload(); await open('#study-london-system'); await mv('b5').waitFor(); assert.match(await mv('Nf6').innerText(), /60%/); assert.match(await group('b5').innerText(), /10%\s+Polish Defense/); assert.equal(await page.locator('.mv').first().getAttribute('data-san'), 'Nf6');
+  await open('#studies'); await page.reload(); await open('#study-london-system'); await toMoves(); await mv('b5').waitFor(); assert.match(await mv('Nf6').innerText(), /60%/); assert.match(await mv('b5').innerText(), /Polish Defense\s+10%/); assert.equal(await page.locator('.mv').first().getAttribute('data-san'), 'Nf6');
   assert.equal(await mv('h6').count(), 0); assert.match(await text('#view'), /1,000 Lichess games, rated 1400 to 1800/); assert.equal(await page.locator('[data-do=peopleLogin]').count(), 0); assert.equal(asked, 0); await shot('study-file');
+  await page.click('[data-view=lines]'); assert.match(await page.locator('.ln').first().innerText(), /Queen raid on b2\s+1\.\.\.Nf6\s+60%/); const often = await page.locator('.ln .often').evaluateAll(l => l.map(e => parseInt(e.textContent) || 0)); assert.deepEqual(often, [...often].sort((a, b) => b - a)); await shot('study-lines'); await toMoves(); // the most played on top
   await mv('d5').click(); await page.locator('[data-do=peopleLogin]').waitFor(); assert.doesNotMatch(await text('#view'), /%/); // not in the file
   await page.unroute('**/data/extra.json'); await page.unroute('**/data/stats.json*'); await open('#studies'); await page.reload();
 });
 test('games: import, search, filter and removing', async () => {
-  await open('#games'); assert.equal(await page.locator('nav a').count(), 5); await shot('games-empty'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
+  await open('#games'); assert.equal(await page.locator('nav a').count(), 6); await shot('games-empty'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
   const row = name => page.locator('[data-game]', { hasText: name }), result = l => l.locator('.res').getAttribute('aria-label');
   assert.equal(await page.locator('[data-game]').count(), 4); // not the aborted one, the one without moves, or the one from years ago
   assert.equal(await result(row('Foe3')), 'draw'); assert.equal(await result(row('Foe2')), 'lost'); assert.match(await row('Foe2').innerText(), /Foe2\s+\(1500\)\s+you\s+\(1510\)/); assert.doesNotMatch(await text('#games'), /\b(won|lost)\b/);
@@ -258,10 +260,30 @@ test('puzzles: from Lichess, a wrong move, a hint, another mate, and the built-i
   puzzles.push(429); await page.click('[data-do=next]'); await ready(); assert.equal(puzzlesAsked, n + 1); await page.keyboard.press('h'); assert.deepEqual(await run(), ['streak 0', 'longest streak 2']); // after "too many requests" Lichess is left alone for a minute
   await page.evaluate(() => { const s = JSON.parse(localStorage.settings); delete s.ratingBy; delete s.ownRating; localStorage.settings = JSON.stringify(s); }); await page.reload();
 });
+test('puzzles: time mode, and looking at the puzzles again', async () => {
+  const mate = (id, r) => liPuzzle(id, r, 'e4 e5 Qh5 Nc6 Bc4 Nf6', ['h5f7']), fork = (id, r) => liPuzzle(id, r, 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6', ['f3e5', 'g4d1', 'c4f7']), sets = tag => [[0, 1, 2, 3].map(i => mate(tag + 'a' + i, 900 - i)), [0, 1, 2, 3].map(i => fork(tag + 'b' + i, 1500 + i)), [0, 1, 2, 3].map(i => mate(tag + 'c' + i, 2100 + i))];
+  const move = async u => { await square(u.slice(0, 2)); await square(u.slice(2, 4)); }, clock = () => text('#clock'), solvedNow = n => page.locator(`#above [aria-label="${n} solved"]`).waitFor(), on = (s, p) => page.locator(`.pc[data-s=${s}][data-p=${p}]`).waitFor(), rec = () => page.evaluate(() => JSON.parse(localStorage.rush));
+  await page.evaluate(() => localStorage.removeItem('rush')); await open('#settings'); await page.reload(); puzzles.length = 0; puzzles.push([mate('first', 1500)], ...sets('x')); await open('#puzzles'); await on('h5', 'wq'); await page.click('[data-go="#rush"]'); await page.locator('#clock').waitFor(); const at = await stage();
+  assert.equal(await clock(), '1:00'); await wait(1300); assert.equal(await clock(), '1:00'); assert.match(await text('#above'), /move to start the clock/); await shot('rush-ready'); // it waits for you
+  await move('h5f7'); await solvedNow(1); await on('h5', 'wq'); await wait(1200); assert.match(await clock(), /^0:5\d$/); assert.deepEqual(await stage(), at); assert.match(await text('#above'), /this puzzle: 898/); // from easy to hard
+  await move('a2a3'); await page.locator('#above [aria-label="1 of 3 mistakes"]').waitFor(); await page.getByText('this puzzle: 899').waitFor(); await shot('rush'); // a wrong move: the next puzzle
+  await move('h5f7'); await solvedNow(2); await page.getByText('this puzzle: 900').waitFor(); await move('a2a3'); await page.getByText('this puzzle: 1500').waitFor(); await move('f3e5'); await on('d1', 'bb'); await move('c4f7'); await solvedNow(3); await page.getByText('this puzzle: 1501').waitFor(); await move('a2a3'); // the third mistake
+  await page.locator('.result').waitFor(); assert.equal(await text('.big'), '3'); assert.match(await text('.result'), /a new record/); assert.ok(!await page.locator('#board').isVisible()); assert.deepEqual(await page.locator('[data-look]').evaluateAll(l => l.map(e => e.getAttribute('aria-label').split(', ')[1])), ['solved', 'wrong', 'solved', 'wrong', 'solved', 'wrong']); assert.deepEqual(await rec(), { best: 3, runs: 1, solved: 3 }); await shot('rush-done');
+  await page.click('[data-look="4"]'); await on('f3', 'wn'); assert.match((await text('.moves')).replace(/\s+/g, ' '), /^5\. Nxe5 Bxd1 6\. Bxf7\+$/); await page.click('[data-step="1"]'); await on('e5', 'wn'); await shot('rush-look'); await page.click('[data-do=analyze]'); await page.locator('#eng').waitFor(); await page.click('[data-do=back]'); await page.getByText('puzzle 5, solved').waitFor(); assert.equal(await page.locator('[data-look]').count(), 6);
+  puzzles.push(...sets('y')); await page.click('[data-do=again]'); await page.locator('#clock').waitFor(); assert.equal(await clock(), '1:00'); await move('h5f7'); await solvedNow(1); await page.evaluate(() => { const real = Date.now; Date.now = () => real() + 61e3; }); // the minute is over
+  await page.locator('.result').waitFor(); assert.match(await text('.result'), /your record is 3/); assert.deepEqual(await rec(), { best: 3, runs: 2, solved: 4 });
+  await page.click('[data-do=again]'); await page.locator('#clock').waitFor(); assert.equal(await text('#above .soft'), 'move to start the clock'); await page.click('#top button'); await page.locator('[data-go="#rush"]').waitFor(); assert.ok(await page.locator('#board').isVisible()); assert.equal((await rec()).runs, 2); await page.reload(); // without Lichess: the built-in ones
+});
+test('stats: ratings from both sites, and everything else', async () => {
+  const tiles = t => page.locator('section section', { has: page.locator('h3', { hasText: t }) }).locator('.tile').evaluateAll(l => Object.fromEntries(l.map(e => [e.querySelector('small').textContent, e.querySelector('b').textContent])));
+  await page.evaluate(() => { const s = JSON.parse(localStorage.settings); s.user = 'Tester'; s.liUser = 'LiTester'; localStorage.settings = JSON.stringify(s); }); await open('#stats'); await page.reload(); await page.getByText('1888').waitFor();
+  assert.deepEqual(await tiles(/^chess\.com/), { blitz: '1512', rapid: '1580' }); assert.deepEqual(await tiles(/^lichess/), { blitz: '1777', puzzle: '1888' }); assert.equal((await tiles('time mode')).record, '3'); assert.equal((await tiles('puzzles')).rating, '1508'); assert.deepEqual(await tiles(/^games/), { games: '4', won: '1', draw: '1', lost: '2', 'win rate': '25%' }); await shot('stats');
+  await page.evaluate(() => { const s = JSON.parse(localStorage.settings); s.liUser = ''; localStorage.settings = JSON.stringify(s); }); await page.reload(); await page.getByText('1580').waitFor(); assert.equal(await page.getByText('1888').count(), 0);
+});
 test('Lichess login, statistics and settings', async () => {
   await page.goto(base + '#import'); await page.locator('#importCard').waitFor(); if (!await page.locator('[data-do=login]').isVisible()) await page.click('#importMore>summary'); await page.click('[data-do=login]'); await page.waitForFunction(() => localStorage.lichess);
-  await open('#study-london-system'); await page.locator('.often', { hasText: '%' }).first().waitFor(); assert.match(await text('#view'), /10,000 Lichess games, rated 1800 to 2200/); assert.equal(await page.locator('[data-do=peopleLogin]').count(), 0); await shot('study-percentages');
-  const rows = page.locator('.mv'), shown = await rows.count(); assert.ok(shown > 3); assert.equal(await page.locator('#arrows>g').count(), 4); assert.match(await rows.first().innerText(), /\d+%/);
+  await open('#study-london-system'); await toMoves(); await page.locator('.often', { hasText: '%' }).first().waitFor(); assert.match(await text('#view'), /10,000 Lichess games, rated 1800 to 2200/); assert.equal(await page.locator('[data-do=peopleLogin]').count(), 0); await shot('study-percentages');
+  const rows = page.locator('.mv'), shown = await rows.count(); assert.ok(shown > 3); assert.equal(await page.locator('#arrows>g').count(), 5); assert.match(await rows.first().innerText(), /\d+%/);
   const n = asked; for (let i = 0; i < 4; i++) await page.click('[data-step="1"]'); await page.locator('.often', { hasText: '%' }).first().waitFor(); await wait(400); assert.equal(asked, n + 1); // only where you stop
   await square('h7'); await square('h5'); await page.locator('.often', { hasText: '%' }).first().waitFor(); assert.match(await text('.where'), /not in this study/); assert.equal(await page.locator('.mv em').count(), 0); // people's moves, not the engine's
   await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); await page.locator('[data-do=people]').waitFor({ timeout: 60000 }); const m = asked; await wait(400); assert.equal(asked, m); await page.click('[data-do=people]'); /* closed: nothing is asked */
@@ -269,7 +291,7 @@ test('Lichess login, statistics and settings', async () => {
   await shot('review-people'); await first().click(); await page.locator('[data-do=back]').waitFor();
   await open('#settings'); assert.equal(await text('#rating'), '1510 on chess.com is about 1800 on Lichess.'); await shot('settings-chesscom'); const tip = page.locator('#tip'); assert.ok(!await tip.isVisible()); await page.hover('.info button'); assert.ok(await tip.isVisible()); await shot('settings-info'); await page.click('[data-rating-by=lichess]'); assert.match(await text('#rating'), /first/); // the rating
   await page.click('[data-rating-by=own]'); await page.fill('#own', '1900'); await page.press('#own', 'Tab'); await page.reload(); assert.equal(await page.locator('#own').inputValue(), '1900'); await shot('settings');
-  await open('#study-london-system'); await page.getByText('rated 1800 to 2200').waitFor(); await open('#settings');
+  await open('#study-london-system'); await toMoves(); await page.getByText('rated 1800 to 2200').waitFor(); await open('#settings');
   await page.click('[data-theme-set=light]'); await page.reload(); await page.locator('[data-theme-set]').first().waitFor(); assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light'); await shot('settings-light');
   await page.click('[data-theme-set=dark]'); await page.click('[data-sound=off]'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).quiet), true); await page.click('[data-sound=on]');
   const file = page.waitForEvent('download'); await page.click('[data-do=export]'); assert.equal((await file).suggestedFilename(), 'chesshow-backup.json');
@@ -316,9 +338,18 @@ test('minigames: crazy puzzles', async () => {
   await page.reload(); await said(/mate in/); assert.equal(await low('#above b'), k.t); await solve(k); await page.click('[data-do=next]'); await said(/mate in/); assert.deepEqual(await saved(), { total: 61, done: [] });
   await page.click('#top button'); await page.locator('.card').first().waitFor(); assert.match(await low('#panel'), /61 solved/);
 });
+test('while the site loads you see the page in outline', async () => {
+  let go; const held = new Promise(r => { go = r; }); await page.route('**/data/openings.json', async r => { await held; await r.continue().catch(() => {}); });
+  for (const [h, view, board] of [['studies', 'studies', false], ['study-london-system', 'study', true], ['puzzles', 'puzzles', true], ['stats', 'stats', false]]) {
+    await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'commit' }); await page.locator('.ph').first().waitFor(); assert.equal(await page.evaluate(() => document.body.dataset.view), view); assert.equal(await page.locator('#board').isVisible(), board); await shot('loading-' + view);
+  }
+  go(); await page.locator('.tile').first().waitFor(); assert.equal(await page.locator('.ph, body.loading').count(), 0);
+  await page.unroute('**/data/openings.json');   await open('#study-london-system'); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await page.locator('.ph').count(), 0);
+  const listed = await page.locator('link[rel=modulepreload]').evaluateAll(l => l.map(e => e.getAttribute('href')).filter(h => h.startsWith('js/')).sort()); assert.deepEqual(listed, readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).sort()); // a new file belongs in index.html too
+});
 test('nothing sticks out on a phone, and no script errors', async () => {
   await page.setViewportSize({ width: 390, height: 780 });
-  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'settings', 'minigames', 'minigame-blind', 'minigame-crazy']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); if (h.startsWith('play') || h === 'puzzles' || h === 'minigame-crazy') assert.ok(await page.locator('.toolbar small').first().isVisible()); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
+  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'rush', 'stats', 'settings', 'minigames', 'minigame-blind', 'minigame-crazy']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); if (h.startsWith('play') || h === 'puzzles' || h === 'minigame-crazy') assert.ok(await page.locator('.toolbar small').first().isVisible()); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
   const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await open('#play-london-system'); await page.click('[data-small] summary'); await page.click('#options summary'); await shot('phone-flashcards-options'); await fits(); await page.click('[data-small] summary'); await open('#studies'); await page.click('[data-do=add]'); await shot('phone-openings'); await fits(); await page.keyboard.press('Escape'); await open('#study-london-system');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await shot('phone-study-light'); await page.click('[data-do=branches]'); await shot('phone-branches-light'); await fits(); await page.setViewportSize({ width: 1280, height: 820 }); await shot('branches-light'); await page.keyboard.press('Escape'); await shot('study-light'); await open('#studies');

@@ -76,7 +76,7 @@ addPage('studies', {
 /* ---------- one study ---------- */
 let A = null; // { id, moves, ply, line, back }: back is the address of the game or puzzle you came from
 let V = {}; // about the position on the board: { fen, list, stats, waiting, problem, engine }
-let openMore = false;
+let openMore = false, view = 'lines';
 export const openAnalysis = (id, moves, ply, back) => { A = { id, moves: [...moves], ply, line: null, back }; if (back !== '#games') keepSide(); go('#study-' + id); };
 export const openLines = id => { A = null; go('#study-' + id); };
 function openLine(st, l, ply) { A = { id: st.id, moves: [...l.m], ply, line: l.id }; }
@@ -84,8 +84,8 @@ function freeMove(m) {
   if (A.moves[A.ply] !== m.san) { A.moves = [...A.moves.slice(0, A.ply), m.san]; if (!A.back) A.line = null; } // the next move of the line keeps the rest of it
   A.ply++; show();
 }
-const backTo = () => A?.back ? backButton(`back to ${A.back === '#review' ? 'the game' : A.back === '#puzzles' ? 'the puzzle' : 'games'}`, 'data-do="back"') : '';
-const isPuzzle = () => A.back === '#puzzles';
+const backTo = () => A?.back ? backButton(`back to ${A.back === '#review' ? 'the game' : isPuzzle() ? 'the puzzle' : 'games'}`, 'data-do="back"') : '';
+const isPuzzle = () => ['#puzzles', '#rush'].includes(A.back);
 
 const maps = new WeakMap();
 const mapOf = st => { if (!maps.has(st)) maps.set(st, { through: lineIndex(st.lines), tree: lineTree(st.lines), start: sharedStart(st.lines) }); return maps.get(st); };
@@ -116,33 +116,39 @@ function look(st) {
   V.groups = V.list.map(x => { const main = x.lines.filter(l => !l.small || chosen.includes(l)).sort((a, b) => chosen.includes(b) - chosen.includes(a)); return { ...x, items: main.length ? main.map(l => ({ id: l.id, t: l.t })) : [{ id: [...A.moves.slice(0, A.ply), x.san].join(' '), t: leadsTo(st, x) }] }; });
   V.colours = colours();
 }
-// Which lines have a colour: { id: number }. Until you press one it's the first line of the four most played moves. A line you
-// pressed keeps its colour while you step through the moves. Where none of yours is possible, the most played ones show again.
+// Which lines have a colour, and with it an arrow: { id: number }. Until you press one it's only the most played line. A line you
+// pressed keeps its colour while you step through the moves. Where none of yours is possible, it's the most played one again.
 const picks = { of: null, mine: null }, COLOURS = 8; // as many as --line-... in theme.css
 function colours() {
   const mine = picks.mine, now = V.groups.flatMap(g => g.items.map(i => i.id));
-  return mine && (!mine.size || now.some(id => mine.has(id))) ? mine : new Map(V.groups.slice(0, 4).map((g, i) => [g.items[0].id, i]));
+  return mine && (!mine.size || now.some(id => mine.has(id))) ? mine : new Map(V.groups.slice(0, 1).map(g => [g.items[0].id, 0]));
 }
 function pick(id) {
   const m = new Map(V.colours); if (!m.delete(id)) { const used = [...m.values()]; let n = 0; while (used.includes(n) && n < COLOURS - 1) n++; m.set(id, n); }
   picks.mine = m;
 }
-function arrowsHere() { // one for each coloured line, side by side where they play the same move
+const linesView = () => view === 'lines' && !A.back;
+function arrowsHere() {
+  if (V.groups.length && !linesView()) return V.list.slice(0, 5).map(x => ({ from: x.from, to: x.to, san: x.san, ...(V.stats?.all ? { w: .09 + .14 * Math.sqrt(x.share || 0), o: .45 + .55 * Math.min(1, (x.share || 0) / .4) } : { w: .15, o: x.sel || x.must ? 1 : .6 }) })).sort((a, b) => a.w - b.w);
+  // one for each coloured line, side by side where they play the same move
   if (V.groups.length) return V.groups.flatMap(g => { const on = g.items.filter(i => V.colours.has(i.id)), gap = Math.min(.17, .7 / on.length); return on.map((i, n) => ({ from: g.from, to: g.to, san: g.san, cls: 'c' + V.colours.get(i.id), w: on.length > 1 ? gap * .7 : .16, side: (n - (on.length - 1) / 2) * gap })); });
   return V.waiting ? [] : (V.engine || []).map(([, [san]], i) => ({ ...arrowOf(V.fen, san), san, cls: 'eng', w: i ? .11 : .16, o: i ? .6 : 1 }));
 }
-const expanded = new Set(); // positions with a move whose lines are all shown
-const FEW = 5;
-function groupHtml(g) {
-  const pc = percent(V.stats, g.san), id = V.fen + g.san, all = expanded.has(id) || g.items.length <= FEW + 1, items = all ? g.items : g.items.filter((x, i) => i < FEW || V.colours.has(x.id)), share = V.stats?.all ? Math.max(g.share || 0, .004) : 0;
-  return `<li class="group"><button class="mv" data-san="${esc(g.san)}" aria-label="play ${esc(g.san)}${pc && `, played ${pc}`}"><b>${esc(numbered([g.san], A.ply))}</b>${pc ? `<span class="played"><i style="width:${share * 100}%"></i></span><span class="often">${esc(pc)}</span>` : ''}</button>
-  ${items.map(x => { const c = V.colours.get(x.id); return `<button class="ln${c == null ? '' : ' c' + c}" data-pick="${esc(x.id)}" aria-pressed="${c != null}"><i></i><span>${esc(x.t)}</span></button>`; }).join('')}${all ? '' : `<button class="ln soft" data-expand="${esc(g.san)}">${g.items.length - items.length} more</button>`}</li>`;
+// The tab with lines: every line that is still possible, those with the most played next move on top. Pressing one shows its arrow.
+function lineRows(g) {
+  const pc = percent(V.stats, g.san);
+  return g.items.map(x => { const c = V.colours.get(x.id); return `<li><button class="ln${c == null ? '' : ' c' + c}" data-pick="${esc(x.id)}" aria-pressed="${c != null}"><i></i><span>${esc(x.t)}</span><small>${esc(numbered([g.san], A.ply))}</small>${pc ? `<small class="often">${esc(pc)}</small>` : ''}</button></li>`; }).join('');
+}
+// The tab with moves: each move with how often it's played. Pressing one plays it.
+function moveRow(g) {
+  const pc = percent(V.stats, g.san), share = V.stats?.all ? Math.max(g.share || 0, .004) : 0, more = g.items.length - 1;
+  return `<li><button class="mv" data-san="${esc(g.san)}" aria-label="play ${esc(g.san)}${pc && `, played ${pc}`}, ${esc(g.items[0].t)}"><b>${esc(numbered([g.san], A.ply))}</b><span class="to">${esc(g.items[0].t)}${more ? ` <small>+${more}</small>` : ''}</span>${pc ? `<span class="often">${esc(pc)}</span><span class="played"><i style="width:${share * 100}%"></i></span>` : ''}</button></li>`;
 }
 function movesHtml(st) {
   const line = (san, pc, to, said) => `<li><button class="mv" data-san="${esc(san)}" aria-label="${esc([san, ...said].filter(Boolean).join(', '))}"><b>${esc(san)}</b><span class="to">${to}</span><span class="often">${esc(pc)}</span></button></li>`;
   let list = '', foot = '';
   if (V.over) list = `<p class="soft">${at(A).isCheckmate() ? 'checkmate' : 'draw'}</p>`;
-  else if (V.groups.length) list = `<ul>${V.groups.map(groupHtml).join('')}</ul>${picks.mine && V.colours === picks.mine ? '<button class="bare fit" data-do="mostPlayed">colour the most played again</button>' : ''}`;
+  else if (V.groups.length) list = `<ul>${V.groups.map(linesView() ? lineRows : moveRow).join('')}</ul>`;
   else if (V.engine && !V.waiting) list = `<ul>${V.engine.map(([v, [san]]) => line(san, evalText(v), '<em>engine</em>', ['engine', evalText(v)])).join('')}</ul>`;
   else list = '<p class="soft">looking for moves</p>';
   if (V.over) foot = ''; else if (V.stats) foot = V.stats.all ? `<p class="soft">${V.stats.all.toLocaleString('en')} Lichess games, ${ratingsText(V.stats.group)}</p>` : '<p class="soft">no Lichess games with this position</p>';
@@ -153,7 +159,7 @@ function movesHtml(st) {
 function studyPanel(st) {
   look(st);
   if (A.back) return `<h2>analysis</h2><div id="view">${movesHtml(st)}</div>`; // a game or a puzzle, not this study
-  return `${head(st, 'analyze')}<button class="press fit" data-do="branches">${icon('tree')}branches</button><div id="view">${movesHtml(st)}</div>`;
+  return `${head(st, 'analyze')}<div class="row"><div class="switch" role="group" aria-label="what to show">${['lines', 'moves'].map(v => `<button data-view="${v}" aria-pressed="${view === v}">${v}</button>`).join('')}</div><button class="press" data-do="branches">${icon('tree')}branches</button></div><div id="view">${movesHtml(st)}</div>`;
 }
 function studyUnder() {
   const g = at(A), prev = A.ply ? byId[A.id].rep?.pos[key(at(A, A.ply - 1).fen())] : null, note = prev && prev.m === A.moves[A.ply - 1] ? prev.n : '';
@@ -194,7 +200,6 @@ addPage('study', {
   leave() { branches.close(); token++; clearTimeout(timer); engine.stop(); },
   key(e) { if (e.key === 'Escape' && A.back) this.do.back(); },
   do: {
-    mostPlayed() { picks.mine = null; show(); },
     play() { keepSide(); flashplay.resumeOrStart(A.id); }, analyze() {}, branches() { const st = study(A.id); branches.open(st, mapOf(st).tree, A); }, peopleLogin() { remote.login().catch(() => {}); },
     back() { const b = A.back; A = null; if (b !== '#games') keepSide(); go(b); },
   },
@@ -202,7 +207,7 @@ addPage('study', {
     if (d.san) return freeMove(d);
     if (d.fav) return favouriteClicked(d);
     if (d.pick) pick(d.pick);
-    else if (d.expand) expanded.add(V.fen + d.expand);
+    else if (d.view) view = d.view;
     else if (d.node) { const t = branches.target(d.node); if (!t) return; branches.close(); Object.assign(A, t); }
     else if (d.pv) { A.moves = [...A.moves.slice(0, A.ply), ...d.pv.split(' ')]; A.ply++; }
     else return;

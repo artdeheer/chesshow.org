@@ -34,9 +34,10 @@ export const favourites = () => (Array.isArray(cfg.fav) ? cfg.fav : FIRST).filte
 export function favourite(id) { const f = favourites(); cfg.fav = f.includes(id) ? f.filter(x => x !== id) : [...f, id]; saveCfg(); }
 export const prog = new Progress(read('progress') || {});
 export const saveProg = () => save('progress', prog.s);
+export const rushed = () => ({ best: 0, runs: 0, solved: 0, ...read('rush') }); // time mode: the most puzzles in one minute, how often you played, and all you solved
 export const mini = read('minigames') || {}; // what you reached in each minigame, by its id: the best streak, or the puzzles you solved
 export const saveMini = () => save('minigames', mini);
-export const puzzled = () => { const p = read('puzzleRating'); return { rating: p?.rating > 0 ? p.rating : myRating(), n: p?.n || 0, streak: p?.streak || 0, best: p?.best || 0 }; }; // your puzzle rating (before the first one, your Lichess rating), how many counted for it, and puzzles in a row without help or a mistake
+export const puzzled = () => { const p = read('puzzleRating'); return { rating: p?.rating > 0 ? p.rating : myRating(), n: p?.n || 0, streak: p?.streak || 0, best: p?.best || 0, solved: p?.solved || p?.n || 0 }; }; // your puzzle rating (before the first one, your Lichess rating), how many counted for it, and puzzles in a row without help or a mistake
 
 // The names and moves of the lines are enough for the list. The positions take longer, so they wait until you open the study.
 export const withLines = s => s.lines ? s : Object.assign(s, openingStudy(s.f));

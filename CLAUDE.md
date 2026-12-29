@@ -8,7 +8,7 @@ Static chess site: studies, flashcards (practise lines, `flashplay` in the code)
 - **The look.** The colours are Monkeytype's dark grey and yellow, the fonts are Roboto Mono and Lexend Deca, and the shapes are like chess.com's: a panel card beside the board, chunky buttons, marks on the board. The top bar has no background: only the logo and plain links. No chess.com logo, artwork or name in the design. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
 - **Words.** Openings are called *studies*, practising is *flashcards* (still `flashplay` and `#play-` in the code). Interface text is short and lowercase, but the name is written "Chesshow", and the menu, titles, switches and minigames are in capitals in their own font (CSS does that, write the text in lowercase; put chess moves in `class="san"`); explanations are normal sentences.
 - **Checked moves only.** London moves are checked with Stockfish. Never add a White move the build tool warns about without a note that says why.
-- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `puzzles`, `puzzleRating`, `minigames`) without converting what's stored.
+- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `puzzles`, `puzzleRating`, `rush`, `ratings`, `minigames`) without converting what's stored.
 - **No server and no tracking.** The browser talks directly to chess.com and Lichess.
 
 ## Logo and favicon
@@ -43,7 +43,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 | Area | Files |
 |---|---|
 | Content: lines and explanations | `data/`, `tools/` |
-| Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/puzzles.js`, `js/board.js`, `js/people.js`, `js/explore.js`, `js/branches.js`, `js/stats.js` |
+| Training: studies, analysis board, flashplay | `js/studies.js`, `js/flashplay.js`, `js/puzzles.js`, `js/rush.js`, `js/mystats.js`, `js/board.js`, `js/people.js`, `js/explore.js`, `js/branches.js`, `js/stats.js` |
 | Games: import and review | `js/games.js`, `js/remote.js`, `js/engine.js` |
 | Minigames: the list, blind guessing and crazy puzzles | `js/minigames.js`, `js/blind.js`, `js/crazy.js` |
 | Shared, one agent at a time | `js/core.js`, `js/state.js`, `js/ui.js`, `js/app.js`, `js/settings.js`, `css/`, `index.html`, `tests/` |
@@ -57,7 +57,8 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - `state.js`: loaded data, settings and progress.
 - Which lines flashplay practises is saved in `settings.sel[study id]` as `{ lines: [ids], any, weak }`; nothing saved means only the first main line, and there's always at least one. Read it with `sel(st)` and change it with `choose(st, {...})`, never directly. `selection()` in `core.js` also reads the older `{ off, on }` form, which can still come from old visitors and backup files; keep that working.
 - Studies on the first page are your favourites: `favourites()` and `favourite(id)` in `state.js`, saved in `settings.fav`; `data/studies.js` has the ones you start with. The window behind the big plus has all openings.
-- The analysis lists the moves from the position on the board with their percentage, and under each move the lines it leads to. Pressing a line gives it one of the colours `--line-0` to `--line-7`, also for its arrow (`picks` and `colours()` in `studies.js`).
+- The analysis has two tabs. *Lines*: every line still possible from the board, the most played next move on top; a line you press gets one of the colours `--line-0` to `--line-7` and an arrow in it (`picks` and `colours()` in `studies.js`). *Moves*: the moves with their percentage; pressing one plays it.
+- `index.html` draws placeholders until the site is loaded (`body.loading`, the small script under `main`) and preloads every file in `js/`; a new page or file has to be added there, and the browser test checks the files.
 - You choose the line you play inside the flashcards (`linesHtml()`): one line, or all main lines mixed.
 - Analysis (`#study-`) and flashcards (`#play-`) are two halves of one page: `head()` in `studies.js` is the shared top of the panel with the switch. The board must stay in exactly the same place; the browser test checks that.
 - How much is learned: `prog.share(lines)`, the share of moves you got right the last time.
@@ -70,6 +71,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - The page of a study: `explore.js` has the logic without page code (which moves to show, line and opening names by position, the tree and its layout), `branches.js` draws the tree in a window over the page (`<dialog>`), and `studies.js` the moves and arrows. `look()` works out what's known about the position; `refresh()` updates only the list and the arrows when statistics or engine moves come in, so a piece you picked up stays picked up.
 - `stats.js`: how often moves are played, from `data/stats.json`, otherwise live from Lichess with a login. Never show a percentage that doesn't come from there. `data/extra.json` says whether `stats.json` exists, because asking for a missing file gives an error in the console. `tools/fetch_stats.py` writes both; never make up a `stats.json`.
 - `puzzles.js`: your puzzle rating is `puzzleRating` (`ratePuzzle()` in `core.js`) and picks the difficulty at Lichess. Analyze and next only come when a puzzle is solved. The first hint shows the piece, the second one the move.
+- `rush.js`: time mode, one minute or three mistakes; the clock starts with the first move. Its record is `rush` (`rushed()`), and it doesn't change your puzzle rating. `mystats.js`: the page with everything you reached; ratings of chess.com and Lichess are asked with only the names, at most once an hour, and kept in `ratings`. (`stats.js` is something else: how often opening moves are played.)
 - `board.js`: drawing with the right mouse button is in the board itself, on every page. Class names on squares are `goal`, `take`, `tip`, `sel`, `lm`, `bad`; don't use those for anything else.
 - `sound.js`: sounds are made in the browser, no files; off when `cfg.quiet`.
 - `minigames.js`: the list of minigames and their pages. `blind.js` makes the random boards for blind guessing, without page code; the number of pieces and seconds are at its top.
