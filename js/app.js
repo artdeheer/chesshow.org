@@ -35,6 +35,10 @@ addEventListener('keydown', e => {
   else p.key?.(e);
 });
 
+// The little hop of the logo: when you open the first page, and when you press the logo.
+$('#logo').addEventListener('animationend', e => { if (e.target.tagName === 'H1') document.body.classList.remove('hello'); });
+$('#logo').addEventListener('click', () => { const c = document.body.classList; c.remove('hello'); void document.body.offsetWidth; c.add('hello'); });
+
 let was = null;
 function navigated() {
   const { name } = here();

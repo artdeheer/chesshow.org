@@ -263,3 +263,9 @@ button.add{background:none;box-shadow:inset 0 0 0 2px var(--bg-alt);color:var(--
 @media(max-width:560px){.fields{grid-template-columns:1fr 1fr}.fields .row{grid-column:1/-1}}
 /* a move you made ahead, before the other side has moved */
 .sq.pre::before{content:"";position:absolute;inset:0;background:var(--board-tip);opacity:.6}
+/* opening the first page: the dot of the logo drops in, and the knight jumps on it. It waits for the site to be loaded, and ends as the logo itself */
+#logo svg{overflow:visible}#logo path{transform-box:fill-box;transform-origin:50% 100%}
+.hello #logo .dot{animation:dot 1.25s linear backwards}.hello #logo .knight{animation:knight 1.25s linear backwards}.hello #logo h1{animation:name 1.25s ease-out backwards}.loading.hello #logo :is(path,h1){animation-play-state:paused}
+@keyframes dot{0%{opacity:0;transform:translateY(-420px);animation-timing-function:ease-in}5%{opacity:1}20%{transform:none;animation-timing-function:ease-out}23%{transform:scale(1.25,.75)}34%{transform:translateY(-110px);animation-timing-function:ease-in}45%{transform:none}50%{transform:translateY(-28px)}55%{transform:none}70%{transform:none}75%{transform:scale(1.35,.65)}86%{transform:scale(.94,1.08)}100%{transform:none}}
+@keyframes knight{0%,38%{opacity:0;transform:translate(-230px,40px) rotate(-28deg);animation-timing-function:ease-out}44%{opacity:1}56%{transform:translate(-80px,-75px) rotate(-14deg);animation-timing-function:ease-in}70%{transform:none}75%{transform:translateY(22px) scale(1.07,.9)}86%{transform:translateY(-10px) scale(.97,1.04)}100%{transform:none}}
+@keyframes name{0%,62%{opacity:0;transform:translateX(-10px)}85%,100%{opacity:1;transform:none}}

@@ -156,6 +156,12 @@ test('studies: likes, sorting on them and only your own', async () => {
   const sent = likers.length; await open('#play-london-system'); await page.reload(); await page.click('.like'); await page.waitForFunction(() => document.querySelector('.like small')?.textContent === '1'); assert.equal(likers.length, sent + 1); await page.click('.like'); // also where the numbers weren't asked yet
   await open('#study-london-system'); await page.click('.like'); assert.equal(await page.locator('.like').getAttribute('aria-pressed'), 'true'); await page.click('.like'); likesOff = true; await page.reload(); await page.click('.like'); assert.equal(await page.locator('.like').getAttribute('aria-pressed'), 'true'); assert.equal(await page.locator('.like small').count(), 0); await page.click('.like'); likesOff = false; // without the server only the numbers are gone
 });
+test('the logo hops in on the first page, and only there', async () => {
+  const hello = () => page.evaluate(() => document.body.classList.contains('hello')), still = () => page.waitForFunction(() => !document.body.classList.contains('hello')), box = () => page.locator('#logo .knight').boundingBox();
+  await open('#stats'); await page.reload(); await page.locator('.tile').first().waitFor(); assert.ok(!await hello()); const at = await box();
+  await open('#studies'); assert.ok(!await hello()); await page.reload(); await page.locator('[data-open]').first().waitFor(); assert.ok(await hello()); await still(); assert.deepEqual(await box(), at);
+  await page.click('#logo'); assert.ok(await hello()); await still(); assert.deepEqual(await box(), at);
+});
 test('making your own study', async () => {
   const own = () => page.evaluate(() => JSON.parse(localStorage.own || '[]')), go = async (...l) => { for (const u of l) { await square(u.slice(0, 2)); await square(u.slice(2)); } }, moves = () => text('.moves').then(t => t.replace(/\d+\.|\s+/g, ' ').trim().replace(/ +/g, ' ')), rows = () => page.locator('.own').count();
   await open('#studies'); await page.click('[data-do=add]'); await page.click('[data-create]'); await page.locator('#ownName').waitFor(); assert.ok(await page.locator('[data-do=study]').isDisabled()); await shot('make-empty');
