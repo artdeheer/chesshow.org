@@ -22,7 +22,7 @@ async function next() {
   if (!left.length) { mini.crazy = { ...s, done: [] }; saveMini(); left = all; }
   const i = all.findIndex(p => p.id === P?.id), p = left.find(p => all.indexOf(p) > i) || left[0]; // from easy to hard
   P = { ...p, side: p.fen.split(' ')[1], moves: [], ply: 0, said: '' };
-  if (here().name === 'minigame-crazy') { clear(); board.orient(P.side === 'b'); }
+  if (here().name === 'minigame-crazy') { clear(); board.forget(); board.orient(P.side === 'b'); }
   redraw();
 }
 const want = () => P.m[P.moves.length];
@@ -40,7 +40,7 @@ function answer(m) {
     play('solved'); board.celebrate(m.to);
   } else {
     const p = P; p.wait = true;
-    setTimeout(() => { p.wait = false; if (P === p) { push(at(p).move(want()).san); redraw(); } }, 500);
+    setTimeout(() => { p.wait = false; if (P === p) { push(at(p).move(want()).san); redraw(); } }, 300);
   }
   show();
 }
@@ -53,7 +53,7 @@ function words() {
 
 addPage('minigame-crazy', {
   tab: 'minigames', quietSteps: true, cur: () => P, side: () => P?.side || 'w',
-  mine: (g, live) => mine(live),
+  mine: (g, live) => mine(live), soon: (g, live) => P?.wait && live && !P.done ? P.side : null,
   arrows: (g, live) => !mine(live) ? [] : P.pick ? [P.pick] : hinted() === 2 ? [{ from: want().slice(0, 2), to: want().slice(2, 4) }] : [], // only after a second hint
   tip: (g, live) => mine(live) && !P.pick && hinted() === 1 ? want().slice(0, 2) : null, // the first one shows the piece
   badge: () => P?.done && P.ply === P.moves.length ? { sq: at(P).history({ verbose: true }).at(-1).to, cls: 'sign best solved', html: CHECK } : null,

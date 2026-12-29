@@ -9,6 +9,9 @@
 //   top(st), above(st), under(st), panel(st)    HTML at the top, right above, under and next to the board
 //   badge()        a mark on a square: { sq, cls, html }
 //   tip(g, live)   a square to point at
+//   soon(g, live)  your colour if the other side is about to move, so that you can play ahead
+//   marks(g)       saved arrows and circles of this position
+//   drew(list, g)  someone drew on the board; with this a click doesn't remove the drawings
 //   after(st)      runs when the HTML is in place
 //   move(m)        a move was made on the board
 //   mine(g), arrows(g, fen, live)    may you move, and which arrows to show
@@ -37,6 +40,7 @@ export const go = h => { location.hash === h ? show() : location.hash = h; };
 export const at = (c, p = c.ply) => { const g = new Chess(c.fen); c.moves.slice(0, p).forEach(m => g.move(m)); return g; };
 export const arrowOf = (fen, san) => { const m = new Chess(fen).move(san); return { from: m.from, to: m.to }; };
 export const board = new Board($('#board'), m => page().move?.(m));
+board.onDraw = l => { const p = page(), c = p.cur?.(); if (p.drew && c) p.drew(l, at(c)); };
 // The corner of the board changes its size on every page; it's remembered, and never gets taller than the window.
 const setSize = px => { px ? document.documentElement.style.setProperty('--board-size', px + 'px') : document.documentElement.style.removeProperty('--board-size'); };
 setSize(cfg.board);
@@ -51,8 +55,8 @@ setSize(cfg.board);
 }
 export function draw() {
   const p = page(), c = p.cur?.(); if (!c) return;
-  const g = at(c), h = g.history({ verbose: true }), live = c.ply === c.moves.length;
-  board.set(g, { last: h.at(-1), movable: p.mine ? p.mine(g, live) : true, arrows: p.arrows?.(g, live) || [], badge: p.badge?.(), tip: p.tip?.(g, live) });
+  const g = at(c), h = g.history({ verbose: true }), live = c.ply === c.moves.length, movable = p.mine ? p.mine(g, live) : true;
+  board.set(g, { last: h.at(-1), movable, soon: !movable && p.soon?.(g, live) || null, arrows: p.arrows?.(g, live) || [], badge: p.badge?.(), tip: p.tip?.(g, live), marks: p.marks?.(g), keep: !!p.drew });
 }
 export function step(p) {
   const c = page().cur?.(); if (!c) return;
@@ -83,6 +87,7 @@ const ICONS = {
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   flame: '<path d="M12 2.5c.6 3.6 5.8 6 5.8 11.6a5.8 5.8 0 0 1-11.6 0c0-2.4 1.1-4 2.4-5.3.2 1.6.8 2.5 1.8 3C10 8.5 10.4 5 12 2.500z"/>', trophy: '<path d="M7.5 4h9v5.500a4.5 4.5 0 0 1-9 0zM7.5 5.500H4c0 3.200 1.300 5 3.900 5.200M16.5 5.500H20c0 3.200-1.300 5-3.900 5.200M12 14v3.500M8 20.500h8M9.5 20.500c0-1.800 1-3 2.5-3s2.5 1.200 2.5 3"/>',
   star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>', plus: '<path d="M12 4.5v15M4.5 12h15"/>',
+  heart: '<path d="M12 20s-7.5-4.6-9-9.2C2 7.3 4.2 4.5 7.3 4.5c2 0 3.7 1.1 4.7 2.8 1-1.7 2.7-2.8 4.7-2.8 3.1 0 5.3 2.8 4.3 6.3C19.5 15.4 12 20 12 20z"/>', pencil: '<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/>', trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>', cut: '<circle cx="6.5" cy="6.5" r="2.7"/><circle cx="6.5" cy="17.5" r="2.7"/><path d="M8.8 8.2L20 17M8.8 15.8L20 7"/>', picture: '<path d="M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3 5 5"/><circle cx="15.5" cy="9" r="1.3"/>', up: '<path d="M12 19.5V5M6 11l6-6 6 6"/>', paste: '<path d="M8 5H5.5v15.5h13V5H16M8.5 3.5h7v3.5h-7zM9 12h6M9 16h4"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   tree: '<path d="M3 12h5M8 12c4 0 3-7 8-7M8 12h8M8 12c4 0 3 7 8 7"/><circle cx="18.5" cy="5" r="2"/><circle cx="18.5" cy="12" r="2"/><circle cx="18.5" cy="19" r="2"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', on: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>', off: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
@@ -128,7 +133,7 @@ const attr = x => 'data-' + x.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 // How to find the button that has the focus again after drawing it anew.
 export function focused() {
   const f = document.activeElement; if (!f?.closest?.('main')) return null;
-  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy', 'san', 'node', 'pick', 'view', 'fav', 'look', 'sound'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
+  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy', 'san', 'node', 'pick', 'view', 'fav', 'like', 'look', 'sort', 'hue', 'sound'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
 }
 export function show() {
   const { name, id } = here(), p = pages[name], h = location.hash, st = id && study(id);
@@ -142,6 +147,6 @@ export function show() {
   $('#top').innerHTML = p.top?.(st) || ''; $('#above').innerHTML = p.above?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
   if (shown === h) ['#panel', '.whole', '#view'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });
   if (same && (shown === h || $('.modes ' + same))) $('main ' + same)?.focus({ preventScroll: true });
-  if (shown !== h) { scrollTo(0, 0); shown = h; board.wipe(); }
+  if (shown !== h) { scrollTo(0, 0); shown = h; board.wipe(); board.forget(); }
   draw(); p.after?.(st);
 }

@@ -29,6 +29,7 @@ export class Repertoire {
   }
 }
 
+const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 // Spaced repetition, kept per position: a move shared by ten lines is learned once.
 export class Progress {
   constructor(state = {}) { this.s = { cards: {}, done: {}, ...state }; }
@@ -42,6 +43,11 @@ export class Progress {
       else return; // practising early doesn't push the review further away
     } else { c.box = 0; c.miss++; c.lastMiss = now; }
     c.due = now + STEPS[c.box] * DAY - (c.box ? DAY / 4 : 0);
+  }
+  // How many replies you gave, by study and line: { study: { line: [replies, right the first time] } }.
+  reply(study, line, ok) { const all = this.s.replies = obj(this.s.replies), s = all[study] = obj(all[study]), l = s[line] = Array.isArray(s[line]) ? s[line] : [0, 0]; l[0]++; if (ok) l[1]++; }
+  replies(study) { // { n, ok, lines: { line: [n, ok] } }
+    const lines = Object.fromEntries(Object.entries(obj(obj(this.s.replies)[study])).filter(([, l]) => Array.isArray(l) && l[0] > 0)), sum = i => Object.values(lines).reduce((a, l) => a + (+l[i] || 0), 0); return { n: sum(0), ok: sum(1), lines };
   }
   learned(l) { return !!this.s.done[l.done]; }
   finish(l, now) { this.s.done[l.done] ??= now; }

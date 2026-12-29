@@ -4,6 +4,7 @@ import { cfg, saveCfg, study } from './state.js';
 import { $, pages, page, here, go, show, step, board, say } from './ui.js';
 import './studies.js';
 import './flashplay.js';
+import './create.js';
 import './games.js';
 import './puzzles.js';
 import './rush.js';

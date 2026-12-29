@@ -1,6 +1,7 @@
 // Data and settings that every page shares. Nothing here draws anything.
 import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, selection, slug, toLichess } from './core.js';
 import { openingNames } from './explore.js';
+import { build, clean } from './own.js';
 import * as remote from './remote.js';
 import { FIRST } from '../data/studies.js';
 
@@ -78,3 +79,13 @@ export function ratingFrom(by) {
 }
 export const ratingBy = () => cfg.ratingBy || ['lichess', 'chesscom'].find(ratingFrom) || 'lichess';
 export const myRating = () => (ratingFrom(ratingBy()) || ratingFrom('lichess') || ratingFrom('chesscom') || { rating: 1500 }).rating;
+
+/* ---------- studies you made yourself ---------- */
+export let own = []; // as the pages use them; what's saved of each is in .own
+const nameOf = moves => { const o = openingName(moves); return o ? o.v ? `${o.t}: ${o.v}` : o.t : ''; };
+const put = d => { const st = build(d, nameOf); byId[d.id] = st; return st; };
+export function loadOwn() { own.forEach(s => delete byId[s.id]); const l = read('own'); own = (Array.isArray(l) ? l : []).map(clean).filter(Boolean).map(put); }
+const keepOwn = () => save('own', own.length ? own.map(s => ({ ...s.own, lines: s.own.lines.filter(l => l.m.length) })) : null);
+export function saveOwn(d) { const st = put(d), i = own.findIndex(s => s.id === d.id); if (i < 0) { own.push(st); favourite(d.id); } else own[i] = st; keepOwn(); return st; } // a new one also comes on the first page
+export function deleteOwn(id) { own = own.filter(s => s.id !== id); delete byId[id]; if (Array.isArray(cfg.fav)) { cfg.fav = cfg.fav.filter(x => x !== id); } delete cfg.sel[id]; delete cfg.side[id]; saveCfg(); keepOwn(); }
+loadOwn();

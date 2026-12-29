@@ -27,7 +27,7 @@ async function prepare() {
   let list = await puzzleSet(); if (list.length < 10) list = await builtIn(); if (R !== q) return;
   q.list = list; if (list.length) { q.step = 'ready'; put(); } else q.step = 'none'; redraw();
 }
-function put() { P = deal(R.list[R.i]); if (here().name === 'rush') board.orient(P.side === 'b'); }
+function put() { board.forget(); P = deal(R.list[R.i]); if (here().name === 'rush') board.orient(P.side === 'b'); }
 function begin() {
   const q = R; q.step = 'run'; q.ends = Date.now() + SECONDS * 1000;
   timer = setInterval(() => { if (R !== q || q.step !== 'run') return clearInterval(timer); if (!left()) return finish(); const e = $('#clock'); if (e) { e.textContent = clock(); e.classList.toggle('err', left() < 1e4); } }, 100);
@@ -39,14 +39,14 @@ function finish() {
 const want = () => P.solution[P.moves.length - P.start], push = san => { P.moves.push(san); P.ply = P.moves.length; };
 function closePuzzle(ok) { // and on to the next one
   R.done.push({ p: R.list[R.i], ok }); if (ok) play('right'); else R.wrong++;
-  const q = R, p = P; p.wait = true;
+  const q = R, p = P; p.wait = p.over = true;
   setTimeout(() => { if (R !== q || q.step !== 'run' || P !== p) return; if (q.wrong >= MISTAKES || ++q.i >= q.list.length) return finish(); put(); redraw(); }, ok ? 250 : 500);
 }
 function answer(m) {
   if (R.step === 'ready') begin();
   if (m.san !== want() && !m.san.endsWith('#')) { closePuzzle(false); show(); return board.bad(m.to); }
   push(m.san); if (m.san.endsWith('#') || !want()) closePuzzle(true);
-  else { const p = P; p.wait = true; setTimeout(() => { p.wait = false; if (P === p) { push(want()); redraw(); } }, 250); }
+  else { const p = P; p.wait = true; setTimeout(() => { p.wait = false; if (P === p) { push(want()); redraw(); } }, 180); }
   show();
 }
 const playing = () => R && ['ready', 'run'].includes(R.step);
@@ -60,7 +60,7 @@ function results() {
 
 addPage('rush', {
   tab: 'puzzles', cur: () => L || P || EMPTY, side: () => (L || P)?.side || 'w', move: answer,
-  mine: (g, live) => !L && playing() && live && !P.wait,
+  mine: (g, live) => !L && playing() && live && !P.wait, soon: (g, live) => !L && R?.step === 'run' && P?.wait && !P.over && live ? P.side : null,
   enter(from) { if (!(from === 'study' && L)) prepare(); }, // back from the analysis you still see the same puzzle
   leave(to) { if (R.step === 'run') { finish(); R = null; } else if (to !== 'study') R = { ...R, step: 'left' }; clearInterval(timer); $('#play').hidden = false; },
   top: () => backButton('puzzles', 'data-go="#puzzles"'),

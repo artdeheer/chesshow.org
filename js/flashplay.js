@@ -1,9 +1,9 @@
-// Flashcards (called flashplay in the code): you find the moves, the site plays the other side.
+// Reply (called flashplay in the code): you find the moves, the site plays the other side.
 import { key, judge, pick, startAt } from './core.js';
 import * as engine from './engine.js';
 import { esc, sel, prog, saveProg } from './state.js';
 import { addPage, here, go, show, draw, at, board, arrowOf, toolbar, keepSide } from './ui.js';
-import { chooseLine, favouriteClicked, head, linesHtml, openAnalysis, openLines, setColour, setOption, toggled } from './studies.js';
+import { chooseLine, favouriteClicked, head, linesHtml, marksAt, noteAfter, studyButton, openAnalysis, openLines, setColour, setOption, toggled } from './studies.js';
 
 // { st, line, moves, ply, book, ... }: book is true as long as the position is in the line,
 // wrong holds the half-moves you got wrong, free the ones you played after the line and can take back, wait is true while the other side is to move.
@@ -12,7 +12,7 @@ export const reset = () => { clearTimeout(Q?.timer); Q = null; };
 export const resumeOrStart = id => { if (Q && !Q.line) reset(); go('#play-' + id); }; // the card you were on, otherwise a new one
 const card = (san, fen, st = Q.st) => st.checked ? key(fen) : key(fen) + '|' + san;
 function deal(st, from) { // from: where in the line to start, otherwise at the first position that needs work
-  engine.stop(); clearTimeout(Q?.timer);
+  engine.stop(); clearTimeout(Q?.timer); board.forget();
   const now = Date.now(), last = Q?.st === st ? Q : null, { lines, weak } = sel(st);
   const l = pick(prog, weak ? prog.shaky(lines) : lines, last?.line?.done, now);
   if (!l) { Q = { st, line: null, moves: [], ply: 0 }; return go('#play-' + st.id); }
@@ -30,8 +30,8 @@ function answer(m) {
   const fen = at(Q).fen(), want = Q.line.m[Q.ply], k = card(want, fen), now = Date.now(), p = Q.st.rep?.pos[key(fen)];
   if (m.san === want) {
     if (!Q.tries) prog.answer(k, true, now); // after a mistake or a hint it's already counted as wrong
-    saveProg(); Q.tries = 0; Q.said = ''; Q.note = p ? p.n : ''; push(m.san);
-    if (Q.ply >= Q.line.m.length) { endBook(); if (at(Q).isGameOver()) Q.over = true; else later(computer, 900); } else later(bookReply, 400);
+    prog.reply(Q.st.id, Q.line.id, !Q.tries); saveProg(); Q.tries = 0; Q.said = ''; push(m.san); Q.note = noteAfter(Q.st, Q.moves, Q.ply);
+    if (Q.ply >= Q.line.m.length) { endBook(); if (at(Q).isGameOver()) Q.over = true; else later(computer, 700); } else later(bookReply, 220);
     return show();
   }
   const other = !p && Q.st.moves[key(fen)]?.[m.san];
@@ -94,14 +94,17 @@ function tools() {
 
 addPage('play', {
   tab: 'studies', path: true, quietSteps: true, cur: () => Q, side: st => st.side,
-  open(st) { if (Q?.st.id !== st.id) { deal(st); return true; } },
+  marks: g => Q?.line ? marksAt(Q.st, g) : [],
+  open(st) { if (!st.lines.length) { go('#edit-' + st.id); return true; } if (Q?.st !== st) { deal(st); return true; } },
   under: tools, panel: playPanel, move: answer, toggle: toggled,
   click(d, st) {
     if (d.fav) return favouriteClicked(d);
+    if (studyButton(d)) return;
     if (d.line) { chooseLine(st, d.line); reset(); deal(st, d.line === '*' ? undefined : 0); } // a line you choose starts at its beginning
     else if (d.side) { setColour(st, d.side); reset(); deal(st); }
   },
   change(e, st) { if (e.dataset.opt) { setOption(st, e); if (!Q?.line) deal(st); else show(); } },
+  soon: (g, live) => live && Q.wait && !Q.over && Q.line ? Q.st.side : null,
   mine: (g, live) => live && !Q.wait && !Q.over && !!Q.line && g.turn() === Q.st.side,
   arrows(g, live) {
     if (!this.mine(g, live)) return []; const fen = g.fen(), s = Q.line.m[Q.ply];

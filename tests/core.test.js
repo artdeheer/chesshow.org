@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, ratePuzzle, difficulty, key, Chess, DAY } from '../js/core.js';
 import { doneNodes, fromFile, layout, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
 import { FIRST_LINES } from '../data/first-lines.js';
+import { blank, build, clean, copyOf, fromPgn as linesFromPgn, playMove } from '../js/own.js';
 import { randomLayout, askSquare, PIECE_COUNT } from '../js/blind.js';
 import { parsePgn, fromPgn, chessCom, lichess, puzzle } from '../js/remote.js';
 
@@ -225,4 +226,35 @@ test('crazy puzzles: every position loads, and the solution is a forced mate in 
     });
     assert.ok(g.isCheckmate(), p.id);
   }
+});
+test('replies are counted by study and line', () => {
+  const p = new Progress(); assert.equal(p.replies('x').n, 0); p.reply('x', 'a', true); p.reply('x', 'a', false); p.reply('x', 'b', true); assert.deepEqual(p.replies('x'), { n: 3, ok: 2, lines: { a: [2, 1], b: [1, 1] } });
+  const q = new Progress({ replies: { x: 5, y: { a: 'z', b: [2, 1] } } }); assert.equal(q.replies('x').n, 0); assert.equal(q.replies('y').n, 2); q.reply('x', 'a', true); assert.equal(q.replies('x').n, 1); // a backup may hold anything
+});
+test('own studies: every way you go becomes a line', () => {
+  const d = blank('x'), l = { id: 'a', t: '', part: '', m: ['e4', 'e5', 'Nf3'] }; d.lines.push(l);
+  assert.equal(playMove(d, l, 1, 'e5'), l); assert.equal(playMove(d, l, 3, 'Nc6'), l); assert.equal(l.m.length, 4); // along the line, and at its end
+  const n = playMove(d, l, 1, 'c5'); assert.notEqual(n, l); assert.deepEqual(n.m, ['e4', 'c5']); assert.equal(d.lines.length, 2); assert.equal(playMove(d, l, 1, 'c5'), n); assert.equal(d.lines.length, 2);
+  const st = build(d, m => m.length === 2 ? 'Sicilian' : 'Sicilian'); assert.deepEqual(st.lines.map(x => x.t), ['Sicilian', 'Sicilian (2)']); setSide(st, 'b'); assert.equal(st.lines[1].cards.length, 1); assert.ok(st.lines[1].done.startsWith(d.id + '/b/'));
+});
+test('own studies: a PGN with variations and comments', () => {
+  const r = linesFromPgn('[Event "My lines"]\n[Site "?"]\n\n1. e4 {best} e5 (1... c5 2. Nf3 (2. c3 d5) 2... d6 $1 {sharp [%cal Ge2e4]}) (1... Ke3 2. d4) 2. Nf3! Nc6 3. Bb5 a6 1-0\n\n[Event "b"]\n\n1.e4 e5 *');
+  assert.equal(r.t, 'My lines'); assert.deepEqual(r.lines.map(l => l.join(' ')), ['e4 e5 Nf3 Nc6 Bb5 a6', 'e4 c5 Nf3 d6', 'e4 c5 c3 d5']); assert.deepEqual(Object.values(r.notes), ['best', 'sharp']);
+  assert.deepEqual(linesFromPgn('hello').lines, []); assert.deepEqual(linesFromPgn('').lines, []); assert.deepEqual(linesFromPgn('1. e4 (((').lines, [['e4']]);
+});
+test('own studies: what comes out of storage is checked, and copies keep the explanations', () => {
+  for (const x of [null, 5, {}, { id: 'london-system' }, { id: 'own-"><b>' }]) assert.equal(clean(x), null);
+  const d = clean({ id: 'own-a1', t: 5, side: 'x', colour: 99, cover: ['e4', 'e4'], lines: [{ id: 'q"', m: ['e4', 'Ke7', 'd4'] }, { id: 'b', m: [] }, 7, { id: 'c', t: 'x', m: ['d4'] }, { id: 'c', m: ['c4'] }], notes: { a: 'n', b: 5 }, draw: { a: [{ from: 'e2', to: 'e4', pen: 'green' }, { from: 'z9', to: 'e4', pen: 'green' }, { from: 'a1', to: 'a1', pen: 'x' }] } });
+  assert.equal(d.t, ''); assert.equal(d.side, 'w'); assert.equal(d.colour, null); assert.deepEqual(d.cover, ['e4']); assert.deepEqual(d.lines.map(l => l.m), [['e4'], ['d4'], ['c4']]); assert.equal(new Set(d.lines.map(l => l.id)).size, 3); assert.ok(d.lines.every(l => /^[a-z0-9-]+$/.test(l.id))); assert.deepEqual(d.notes, { a: 'n' }); assert.equal(d.draw.a.length, 1);
+  const c = copyOf({ t: 'London System', side: 'w', rep, lines: rep.lines }); assert.equal(c.lines.length, 27); assert.ok(Object.keys(c.notes).length > 100); assert.deepEqual(clean(c), c); assert.equal(c.lines[0].part, 'The core setup');
+});
+test('likes on the server: counted once per browser, only real openings, only from the site', async () => {
+  const { DatabaseSync } = await import('node:sqlite'), { onRequestGet, onRequestPost } = await import('../functions/api/likes.js'), db = new DatabaseSync(':memory:'), file = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'); db.exec(file('migrations/0001_likes.sql'));
+  const DB = { prepare: sql => { const q = db.prepare(sql.replace(/\?\d/g, '?')); let a = []; const o = { bind: (...x) => { a = x; return o; }, all: async () => ({ results: q.all(...a) }), first: async () => q.get(...a), run: async () => q.run(...a) }; return o; } };
+  const env = { DB, ASSETS: { fetch: async u => new Response(file(new URL(u).pathname.slice(1))) } }, who = 'a'.repeat(32), post = async (d, origin = 'https://x.nl', e = env) => { const r = await onRequestPost({ env: e, request: new Request('https://x.nl/api/likes', { method: 'POST', headers: { origin }, body: typeof d === 'string' ? d : JSON.stringify(d) }) }); return [r.status, await r.json()]; };
+  assert.deepEqual(await post({ id: 'ruy-lopez', on: true, who }), [200, { count: 1 }]); assert.deepEqual(await post({ id: 'ruy-lopez', on: true, who }), [200, { count: 1 }]); assert.deepEqual(await post({ id: 'ruy-lopez', on: true, who: 'b'.repeat(32) }), [200, { count: 2 }]); assert.deepEqual(await post({ id: 'london-system', on: true, who }), [200, { count: 1 }]);
+  assert.deepEqual(await (await onRequestGet({ env })).json(), { counts: { 'ruy-lopez': 2, 'london-system': 1 } }); assert.deepEqual(await post({ id: 'ruy-lopez', on: false, who }), [200, { count: 1 }]);
+  for (const bad of ['', '[]', 'null', '{', { id: 'nope', on: true, who }, { id: 'ruy-lopez', on: 1, who }, { id: 'ruy-lopez', on: true, who: 'short' }, { id: 'ruy-lopez', on: true, who: "x'; DROP TABLE likes; --aaaaa" }, 'x'.repeat(400)]) assert.equal((await post(bad))[0], 400);
+  assert.equal((await post({ id: 'ruy-lopez', on: true, who }, 'https://evil.nl'))[0], 403); assert.equal((await post({ id: 'ruy-lopez', on: true, who }, 'https://x.nl', {}))[0], 503);
+  assert.ok(db.prepare('SELECT who FROM likes').all().every(r => /^[0-9a-f]{64}$/.test(r.who) && !r.who.includes(who))); assert.equal(new Set(db.prepare('SELECT who FROM likes').all().map(r => r.who)).size, 2); // what's stored doesn't show who, or that two likes are from the same person
 });

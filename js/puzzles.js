@@ -22,7 +22,7 @@ const redraw = () => { if (here().name === 'puzzles') show(); };
 async function next() {
   if (loading) return; loading = true; loadOwn(); redraw();
   let p = await puzzle(puzzled().rating); if (!p || p.id === P?.id) p = await builtIn();
-  loading = false; if (p) { P = { ...p, start: p.moves.length, ply: p.moves.length, said: '', score: 1 }; if (here().name === 'puzzles') board.orient(P.side === 'b'); }
+  loading = false; board.forget(); if (p) { P = { ...p, start: p.moves.length, ply: p.moves.length, said: '', score: 1 }; if (here().name === 'puzzles') board.orient(P.side === 'b'); }
   redraw();
 }
 const push = san => { P.moves.push(san); P.ply = P.moves.length; };
@@ -38,7 +38,7 @@ function answer(m) {
   if (m.san !== want() && !m.san.endsWith('#')) { P.score = 0; P.said = `not ${m.san}, try again`; show(); return board.bad(m.to); } // any mate is right
   P.said = ''; push(m.san);
   const done = m.san.endsWith('#') || !want();
-  if (!done) { const p = P; p.wait = true; setTimeout(() => { p.wait = false; if (P === p) { push(want()); redraw(); } }, 400); }
+  if (!done) { const p = P; p.wait = true; setTimeout(() => { p.wait = false; if (P === p) { push(want()); redraw(); } }, 220); }
   if (done) solved(); show();
 }
 const mine = live => !!P && live && !loading && !P.done && !P.wait;
@@ -54,7 +54,7 @@ const played = () => P.moves.length > P.start ? moveList(P, () => '', 'since', P
 
 addPage('puzzles', {
   tab: 'puzzles', cur: () => P || EMPTY, side: () => P?.side || 'w', move: answer,
-  mine: (g, live) => mine(live),
+  mine: (g, live) => mine(live), soon: (g, live) => P?.wait && live && !P.done && !loading ? P.side : null,
   arrows: (g, live) => mine(live) && hinted() === 2 ? [arrowOf(g.fen(), want())] : [],
   tip: (g, live) => mine(live) && hinted() === 1 ? arrowOf(g.fen(), want()).from : null,
   badge: () => P?.done && P.ply === P.moves.length ? { sq: lastMove().to, cls: 'sign best solved', html: CHECK } : null,
