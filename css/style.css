@@ -280,3 +280,6 @@ button.tile{justify-items:start;justify-content:start;min-height:0;text-align:le
 .rule{left:0;right:0;border-top:1px solid color-mix(in srgb,var(--text-soft) 22%,transparent)}.rule small{right:100%;margin-right:10px;transform:translateY(-50%);font-style:normal}.day{top:100%;margin-top:8px;transform:translateX(-50%)}.day-from{transform:none}.day-to{transform:translateX(-100%)}
 .cross{top:0;bottom:0;border-left:1px solid var(--text-soft)}.spot{width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg-alt)}
 @media(max-width:560px){.day.mid{display:none}.history{padding:12px}.history .joined{width:100%;justify-content:space-between;gap:0}.history .joined button{padding:4px 7px;font-size:var(--size-small)}}
+/* under the first page only; Google wants to see there what the site is, with a link to the privacy page */
+footer{max-width:var(--page-text);margin:auto;padding:24px;color:var(--text-soft);font-size:var(--size-small)}footer p{margin:0 0 6px}footer a{color:inherit}footer a:hover{color:var(--text)}body[data-view]:not([data-view=studies]) footer{display:none}
+@media(max-width:560px){footer{padding-inline:14px}}

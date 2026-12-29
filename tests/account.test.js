@@ -93,3 +93,6 @@ test('two versions together: anything odd doesn\'t break it', () => {
   const odd = [5, 'x', [], {}, [null], { cards: 5, done: [], replies: { a: 3 } }, true]; for (const x of odd) for (const y of odd) { const d = v => Object.fromEntries(KEYS.map(k => [k, v])); assert.doesNotThrow(() => merge(d(x), d(y))); }
   assert.equal(mark({ a: 1, b: { c: 2, d: 3 } }), mark({ b: { d: 3, c: 2 }, a: 1 })); assert.notEqual(mark({ a: 1 }), mark({ a: 2 })); assert.deepEqual(onlySettings({ theme: 'light', board: 5, months: 3, quiet: true }), { months: 3 });
 });
+test('www goes to the address without it, because Google and Lichess only know that one', async () => {
+  const r = await api(new Request('https://www.x.nl/api/login/google?back=stats'), setup()); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://x.nl/api/login/google?back=stats');
+});

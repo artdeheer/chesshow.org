@@ -47,6 +47,7 @@ const PROVIDERS = {
 
 async function start({ request, env }, name) {
   const url = new URL(request.url), p = PROVIDERS[name], back = url.searchParams.get('back') || '', verifier = random();
+  if (url.hostname.startsWith('www.')) { url.hostname = url.hostname.slice(4); return Response.redirect(url.href, 302); } // the others only know the address without www
   const f = { p: name, state: random(), nonce: random(), verifier, link: url.searchParams.get('link') === '1', back: /^[a-z0-9-]{1,80}$/.test(back) ? back : 'account' };
   return to(p.ask({ ...f, redirect: `${url.origin}/api/login/${name}/back`, challenge: await hash(verifier) }, env), cookie(FLOW, b64(new TextEncoder().encode(JSON.stringify(f))), 600));
 }
