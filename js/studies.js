@@ -83,6 +83,7 @@ export function favouriteClicked(d) { // the window stays open and doesn't move
   show();
 }
 // The buttons with a heart and a pencil, on every page with studies. true if it was one of those.
+export const showLikes = () => loadLikes().then(() => { const b = $('#panel .like'); if (b) b.outerHTML = heart(b.dataset.like); }); // the number comes a moment later
 export function studyButton(d) {
   if (d.like) { const redraw = () => { for (const b of document.querySelectorAll(`[data-like="${d.like}"]`)) { const same = b === document.activeElement; b.outerHTML = heart(d.like); if (same) document.querySelector(`${win.open ? '#openings-window' : '#panel'} [data-like="${d.like}"]`)?.focus(); } }; like(d.like).then(redraw); redraw(); }
   else if (d.edit) { const st = study(d.edit); win.close(); go('#edit-' + (st.own ? st.id : saveOwn(copyOf(st)).id)); }
@@ -220,7 +221,7 @@ for (const t of ['pointerover', 'pointerleave', 'focusin', 'focusout']) $('#pane
 addPage('study', {
   tab: 'studies', path: true, cur: () => A, side: st => st.side,
   marks: () => marksAt(byId[A.id], at(A)),
-  open(st) { if (!st.lines.length) { go('#edit-' + st.id); return true; } if (A?.id !== st.id || !A.back && A.st !== st) { A = null; loadLikes().then(() => { if (here().name === 'study' && $('#panel .like')) $('#panel .like').outerHTML = heart(st.id); }); } if (!A) openLine(st, sel(st).lines[0], mapOf(st).start); }, // where the study's lines begin to differ
+  open(st) { if (!st.lines.length) { go('#edit-' + st.id); return true; } if (A?.id !== st.id || !A.back && A.st !== st) { A = null; showLikes(); } if (!A) openLine(st, sel(st).lines[0], mapOf(st).start); }, // where the study's lines begin to differ
   top: backTo, under: studyUnder, panel: studyPanel, after: analyseHere, move: freeMove, arrows: arrowsHere,
   leave() { branches.close(); token++; clearTimeout(timer); engine.stop(); },
   key(e) { if (e.key === 'Escape' && A.back) this.do.back(); },

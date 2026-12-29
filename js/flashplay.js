@@ -3,7 +3,7 @@ import { key, judge, pick, startAt } from './core.js';
 import * as engine from './engine.js';
 import { esc, sel, prog, saveProg } from './state.js';
 import { addPage, here, go, show, draw, at, board, arrowOf, toolbar, keepSide } from './ui.js';
-import { chooseLine, favouriteClicked, head, linesHtml, marksAt, noteAfter, studyButton, openAnalysis, openLines, setColour, setOption, toggled } from './studies.js';
+import { chooseLine, favouriteClicked, head, linesHtml, marksAt, noteAfter, studyButton, openAnalysis, openLines, setColour, setOption, showLikes, toggled } from './studies.js';
 
 // { st, line, moves, ply, book, ... }: book is true as long as the position is in the line,
 // wrong holds the half-moves you got wrong, free the ones you played after the line and can take back, wait is true while the other side is to move.
@@ -112,7 +112,7 @@ addPage('play', {
     return Q.book ? [arrowOf(fen, s)] : Q.best ? [arrowOf(fen, Q.best[1][0])] : [];
   },
   leave() { if (Q) { clearTimeout(Q.timer); Q.wait = false; Q.left = true; } engine.stop(); },
-  enter() { if (Q?.left && Q.st.id === here().id) { Q.left = false; resume(); } },
+  enter() { showLikes(); if (Q?.left && Q.st.id === here().id) { Q.left = false; resume(); } },
   key(e) {
     if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) this.do.next();
     else if (e.key === 'a') this.do.analyze(); else if (e.key === 'h') this.do.hint();

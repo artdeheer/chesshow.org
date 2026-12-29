@@ -10,6 +10,7 @@ const who = () => { let w = read('likesBy'); if (typeof w !== 'string' || w.leng
 export const loadLikes = () => asked ??= fetch('api/likes').then(r => r.ok ? r.json() : Promise.reject()).then(d => { counts = d.counts || {}; }).catch(() => { asked = null; });
 export async function like(id) {
   const on = !liked(id); save('likes', on ? [...mine(), id] : mine().filter(x => x !== id));
-  if (!counts) return; counts[id] = Math.max(0, (counts[id] || 0) + (on ? 1 : -1));
+  if (!counts) await loadLikes(); if (!counts) return; // no server
+  counts[id] = Math.max(0, (counts[id] || 0) + (on ? 1 : -1));
   try { const r = await fetch('api/likes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, on, who: who() }) }); if (r.ok) counts[id] = (await r.json()).count; } catch {} // offline: it counts on this computer
 }
