@@ -30,6 +30,7 @@ The owner chose these two. Use them as they are; don't draw, generate or pick an
 ## Test before every commit
 
 ```
+python3 tools/build_headers.py   # after every change: gives changed files a new version
 npm test                 # logic and accounts on the server, some seconds
 npm install              # once, for the browser test
 npx playwright install chromium   # once, if Chrome isn't installed
@@ -62,7 +63,8 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - `index.html` draws placeholders until the site is loaded (`body.loading`, the small script under `main`) and preloads every file in `js/`; a new page or file has to be added there, and the browser test checks the files.
 - Studies people make: `own.js` has the logic without page code (what's saved, reading a PGN with variations, `playMove()`), `create.js` the page (`#edit-`), and `state.js` saves them under `own`. `clean()` checks what comes out of storage or a backup. Notes and drawings are kept per position. A pencil on another study makes a copy to change.
 - Accounts: `account.js` is the page and the saving, `sync.js` puts two versions together (tested in Node). What goes along is listed in `KEYS`, in `sync.js` and in `functions/api/[[path]].js`; a new thing people can reach belongs in both, with a rule in `HOW` in `sync.js`, and in `privacy.html`. `save()` in `remote.js` tells `account.js` that something changed. `tests/server.js` runs the site with its functions and a database in memory: `node tests/server.js 8080`.
-- `_headers` says what browsers may load. After changing a small script inside `index.html`, or using another site, run `python3 tools/build_headers.py` (and change the list there).
+- Browsers keep files for four hours on chesshow.org (a Cloudflare setting), so every file in `js/`, `css/` and `data/` has a version from its content: `?v=` in the HTML, and an import map in `index.html` for modules and `dataFile()` (data). `tools/build_headers.py` writes them; `npm test` fails if you forgot. Ask for a data file with `dataFile('x.json')` from `state.js`.
+- `_headers` says what browsers may load. The same tool writes it; the list of other sites is in there.
 - `likes.js`: hearts. Your own are in `likes`; without the server there are no numbers, but liking works.
 - You choose the line you play in reply (`linesHtml()`): one line, or all main lines mixed.
 - Analysis (`#study-`) and reply (`#play-`) are two halves of one page: `head()` in `studies.js` is the shared top of the panel with the switch. The board must stay in exactly the same place; the browser test checks that.

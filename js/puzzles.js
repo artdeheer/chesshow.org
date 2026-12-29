@@ -1,7 +1,7 @@
 // Puzzles: find the best move. They come from Lichess, near your own puzzle rating, or from data/puzzles.json when Lichess can't be reached.
 import { Chess, readPuzzle, ratePuzzle } from './core.js';
 import { puzzle } from './remote.js';
-import { LONDON, puzzled, read, save } from './state.js';
+import { LONDON, dataFile, puzzled, read, save } from './state.js';
 import { openAnalysis } from './studies.js';
 import { addPage, here, show, at, board, arrowOf, toolbar, moveList, streaks, icon, CHECK } from './ui.js';
 import { play } from './sound.js';
@@ -10,7 +10,7 @@ import { play } from './sound.js';
 // solution has your moves and the replies, score and hint: see below, gained: what it did to your rating, own is true for a built-in one, wait is true while the reply is on its way.
 let P = null, loading = false, own = null;
 const EMPTY = { moves: [], ply: 0 };
-const loadOwn = () => own ??= fetch('data/puzzles.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => { own = null; return []; });
+const loadOwn = () => own ??= fetch(dataFile('puzzles.json')).then(r => r.ok ? r.json() : Promise.reject()).catch(() => { own = null; return []; });
 async function builtIn() {
   const all = await loadOwn(); let done = read('puzzles') || [], left = all.filter(p => !done.includes(p.id));
   if (!left.length) { save('puzzles', null); left = all; } // all solved: start again

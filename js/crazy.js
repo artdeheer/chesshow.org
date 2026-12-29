@@ -1,7 +1,7 @@
 // The minigame "crazy puzzles": absurd positions with a forced mate, from data/crazy.json (made by tools/build_crazy.py).
 // Every puzzle has one solution: until the last move only one move keeps the mate in time, and at the end any mate is right.
 import { PIECES } from './pieces.js';
-import { esc, mini, saveMini } from './state.js';
+import { esc, dataFile, mini, saveMini } from './state.js';
 import { addPage, here, show, at, board, toolbar, backButton, CHECK } from './ui.js';
 import { play } from './sound.js';
 
@@ -16,7 +16,7 @@ const redraw = () => { if (here().name === 'minigame-crazy') show(); };
 async function next() {
   if (!all) {
     failed = false; redraw();
-    try { const r = await fetch('data/crazy.json'); if (!r.ok) throw 0; all = await r.json(); } catch { failed = true; return redraw(); }
+    try { const r = await fetch(dataFile('crazy.json')); if (!r.ok) throw 0; all = await r.json(); } catch { failed = true; return redraw(); }
   }
   const s = saved(); let left = all.filter(p => !s.done.includes(p.id));
   if (!left.length) { mini.crazy = { ...s, done: [] }; saveMini(); left = all; }

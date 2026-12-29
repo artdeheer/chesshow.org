@@ -3,12 +3,12 @@
 import { key } from './core.js';
 import { fromFile, fromLichess } from './explore.js';
 import * as remote from './remote.js';
-import { myRating } from './state.js';
+import { dataFile, myRating } from './state.js';
 
 let file = null, loading = null, loaded = false;
 const json = u => fetch(u).then(r => r.ok ? r.json() : null);
 // data/extra.json says whether there is a file (the date it was made), so that a site without one never asks for it.
-export const load = () => loading ??= json('data/extra.json').then(x => x?.stats ? json('data/stats.json?v=' + encodeURIComponent(x.stats)) : null)
+export const load = () => loading ??= json(dataFile('extra.json')).then(x => x?.stats ? json('data/stats.json?v=' + encodeURIComponent(x.stats)) : null)
   .then(f => { if (Array.isArray(f?.groups) && f.groups.length && f.pos) file = f; }).catch(() => {}).finally(() => { loaded = true; });
 // What's known without asking, or null.
 export function known(fen) {

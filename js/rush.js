@@ -2,7 +2,7 @@
 // A wrong move takes you to the next puzzle. At the end you can look at every puzzle again.
 import { readPuzzle } from './core.js';
 import { puzzleSet } from './remote.js';
-import { LONDON, read, rushed, save } from './state.js';
+import { LONDON, dataFile, read, rushed, save } from './state.js';
 import { openAnalysis } from './studies.js';
 import { $, addPage, here, show, at, board, toolbar, moveList, backButton, miniBoard, icon, longest } from './ui.js';
 import { play } from './sound.js';
@@ -18,7 +18,7 @@ const redraw = () => { if (here().name === 'rush') show(); };
 const deal = p => ({ ...p, moves: [...p.moves], start: p.moves.length, ply: p.moves.length });
 async function builtIn() { // without Lichess: the site's own puzzles, the short ones first
   try {
-    const r = await fetch('data/puzzles.json'), all = r.ok ? await r.json() : [];
+    const r = await fetch(dataFile('puzzles.json')), all = r.ok ? await r.json() : [];
     return all.map(p => [Math.random(), p]).sort((a, b) => a[1].moves.length - b[1].moves.length || a[0] - b[0]).map(([, p]) => ({ ...readPuzzle(p.game, p.moves), id: p.id }));
   } catch { return []; }
 }

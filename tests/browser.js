@@ -237,12 +237,12 @@ test('study: the window with the branches', async () => {
 });
 test('study: percentages from data/stats.json, without a login', async () => {
   const k = key(new Chess('rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1').fen()), json = j => r => r.fulfill({ json: j });
-  await page.route('**/data/extra.json', json({ stats: 'x' })); await page.route('**/data/stats.json*', json({ groups: ['1000,1200', '1400,1600'], pos: { [k]: ['10,d5,10', '1000,Nf6,600,d5,300,b5,95,h6,2'] } }));
+  await page.route('**/data/extra.json*', json({ stats: 'x' })); await page.route('**/data/stats.json*', json({ groups: ['1000,1200', '1400,1600'], pos: { [k]: ['10,d5,10', '1000,Nf6,600,d5,300,b5,95,h6,2'] } }));
   await open('#studies'); await page.reload(); await open('#study-london-system'); await toMoves(); await mv('b5').waitFor(); assert.match(await mv('Nf6').innerText(), /60%/); assert.match(await mv('b5').innerText(), /Polish Defense\s+10%/); assert.equal(await page.locator('.mv').first().getAttribute('data-san'), 'Nf6');
   assert.equal(await mv('h6').count(), 0); assert.match(await text('#view'), /1,000 Lichess games, rated 1400 to 1800/); assert.equal(await page.locator('[data-do=peopleLogin]').count(), 0); assert.equal(asked, 0); await shot('study-file');
   await page.click('[data-view=lines]'); assert.match(await page.locator('.ln').first().innerText(), /Queen raid on b2\s+1\.\.\.Nf6\s+60%/); const often = await page.locator('.ln .often').evaluateAll(l => l.map(e => parseInt(e.textContent) || 0)); assert.deepEqual(often, [...often].sort((a, b) => b - a)); await shot('study-lines'); await toMoves(); // the most played on top
   await mv('d5').click(); await page.locator('[data-do=peopleLogin]').waitFor(); assert.doesNotMatch(await text('#view'), /%/); // not in the file
-  await page.unroute('**/data/extra.json'); await page.unroute('**/data/stats.json*'); await open('#studies'); await page.reload();
+  await page.unroute('**/data/extra.json*'); await page.unroute('**/data/stats.json*'); await open('#studies'); await page.reload();
 });
 test('games: import, search, filter and removing', async () => {
   await open('#games'); assert.equal(await page.locator('nav a').count(), 7); await shot('games-empty'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
@@ -418,7 +418,7 @@ test('while the site loads you see the page in outline', async () => {
   }
   go(); await page.locator('.tile').first().waitFor(); assert.equal(await page.locator('.ph, body.loading').count(), 0);
   await page.unroute('**/data/openings.json');   await open('#study-london-system'); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await page.locator('.ph').count(), 0);
-  const listed = await page.locator('link[rel=modulepreload]').evaluateAll(l => l.map(e => e.getAttribute('href')).filter(h => h.startsWith('js/')).sort()); assert.deepEqual(listed, readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).sort()); // a new file belongs in index.html too
+  const listed = await page.locator('link[rel=modulepreload]').evaluateAll(l => l.map(e => e.getAttribute('href')).filter(h => h.startsWith('js/')).map(h => h.split('?')[0]).sort()); assert.deepEqual(listed, readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).sort()); // a new file belongs in index.html too
 });
 test('the headers fit the small scripts in index.html', () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8'), headers = readFileSync(join(root, '_headers'), 'utf8'); for (const [, s] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.ok(headers.includes(`'sha256-${createHash('sha256').update(s).digest('base64')}'`), 'run python3 tools/build_headers.py');

@@ -8,10 +8,12 @@ import { FIRST } from '../data/studies.js';
 export const { read, save } = remote.store;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+// A file in data/, with its version from the import map in index.html.
+export const dataFile = name => import.meta.resolve('../data/' + name);
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
 
 /* ---------- studies ---------- */
-const [london, extra, names] = await Promise.all(['data/repertoire.json', 'data/replies.json', 'data/openings.json'].map(json));
+const [london, extra, names] = await Promise.all(['repertoire.json', 'replies.json', 'openings.json'].map(n => json(dataFile(n))));
 export const LONDON = 'london-system'; // its saved line ids have no prefix, they're older than the other checked studies
 function checkedStudy(id, t, side, main, extra) {
   extra.lines.forEach(l => { l.cut = 2 * parseInt(l.t) - (side === 'w' ? 1 : 2); }); // where the line leaves the main one

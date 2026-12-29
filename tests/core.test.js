@@ -267,3 +267,11 @@ test('the graph of a rating: one point a day, a period, and round numbers', () =
   assert.deepEqual(scale([1450, 1512]), [1440, 1460, 1480, 1500, 1520]); assert.ok(scale([1500]).length > 1); assert.ok(scale([400, 3000]).length <= 5);
   for (const [a, b] of [[p, 'all'], [[[100, 1500]], 'all'], [[[100, 1500]], '30']]) assert.ok(!/NaN|Infinity/.test(graph(a, b, 100).html));
 });
+test('every file has the version that belongs to what is in it (python3 tools/build_headers.py)', async () => {
+  const { createHash } = await import('node:crypto'), { readdirSync } = await import('node:fs'), at = f => new URL('../' + f, import.meta.url), hash = f => createHash('sha256').update(readFileSync(at(f))).digest('hex').slice(0, 8);
+  const html = readFileSync(at('index.html'), 'utf8'), { imports } = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/s)[1]);
+  for (const f of readdirSync(at('js/')).filter(f => f.endsWith('.js'))) assert.ok(imports['./js/' + f], f);
+  for (const [k, v] of Object.entries(imports)) assert.equal(v, k + '?v=' + hash(k), k);
+  for (const page of ['index.html', 'privacy.html', 'terms.html']) for (const [, f, v] of readFileSync(at(page), 'utf8').matchAll(/(?:href|src)="((?:js|css|data|vendor)\/[^"?]+)(?:\?v=(\w+))?"/g)) assert.equal(v, hash(f), page + ' ' + f);
+  for (const [, code] of html.matchAll(/<script(?: type="importmap")?>(.*?)<\/script>/gs)) assert.ok(readFileSync(at('_headers'), 'utf8').includes(createHash('sha256').update(code).digest('base64')));
+});
