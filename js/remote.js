@@ -1,11 +1,12 @@
-// Everything that talks to chess.com and Lichess. Runs in the visitor's browser; there is no server.
+// Everything that talks to chess.com and Lichess. Runs in the visitor's browser; our own server isn't involved.
 import { Chess, difficulty, readPuzzle } from './core.js';
 
 const LI = 'https://lichess.org', CLIENT = 'chesshow.org';
+const watchers = []; // called with the name of what was saved, see account.js
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} watchers.forEach(f => f(k)); };
 export const auth = () => read('lichess');
-export const store = { read, save };
+export const store = { read, save, watch: f => { watchers.push(f); } };
 
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rand = () => b64(crypto.getRandomValues(new Uint8Array(32)));

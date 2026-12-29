@@ -12,6 +12,7 @@ import './mystats.js';
 import './minigames.js';
 import './crazy.js';
 import './settings.js';
+import * as account from './account.js';
 import { hello } from './hello.js';
 
 const st = () => { const { id } = here(); return id && study(id); };
@@ -49,6 +50,7 @@ addEventListener('hashchange', navigated);
 
 const problem = await remote.finishLogin().catch(e => 'Lichess login failed: ' + e.message);
 if (problem) say(problem);
+account.open();
 if (remote.auth() && !cfg.liUser) { cfg.liUser = remote.auth().name; saveCfg(); }
 navigated();
 if (document.body.classList.contains('hello')) hello();

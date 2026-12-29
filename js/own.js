@@ -1,11 +1,11 @@
 // Studies people make themselves. Logic without any page code, so that it can be tested in Node.
 // Saved: { id: 'own-...', t: name, about, side, colour: 0-7 or null, cover: [moves] or null, lines: [{ id, t, part, m: [moves] }],
-// notes: { position: text }, draw: { position: [{ from, to, pen }] } }. Notes and drawings belong to a position, so lines share them.
+// at: when it was last changed, notes: { position: text }, draw: { position: [{ from, to, pen }] } }. Notes and drawings belong to a position, so lines share them.
 import { Chess, key } from './core.js';
 
 export const isOwn = id => typeof id === 'string' && id.startsWith('own-');
 export const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-export const blank = (t = '') => ({ id: newId('own-'), t, about: '', side: 'w', colour: null, cover: null, lines: [], notes: {}, draw: {} });
+export const blank = (t = '') => ({ id: newId('own-'), t, about: '', side: 'w', colour: null, cover: null, at: 0, lines: [], notes: {}, draw: {} });
 const text = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
 const legal = m => { const g = new Chess(), out = []; for (const s of Array.isArray(m) ? m.slice(0, 200) : []) { try { out.push(g.move(s).san); } catch { break; } } return out; };
 const some = (x, f) => Object.fromEntries(Object.entries(x && typeof x === 'object' && !Array.isArray(x) ? x : {}).map(([k, v]) => [k, f(v)]).filter(([, v]) => v?.length));
@@ -15,7 +15,7 @@ export function clean(d) {
   if (!d || !/^own-[a-z0-9]+$/.test(d.id)) return null; const ids = new Set();
   const name = id => { const x = typeof id === 'string' && /^[a-z0-9-]+$/.test(id) && !ids.has(id) ? id : newId('l'); ids.add(x); return x; };
   const lines = (Array.isArray(d.lines) ? d.lines : []).slice(0, 500).map(l => ({ id: name(l?.id), t: text(l?.t, 80), part: text(l?.part, 80), m: legal(l?.m) })).filter(l => l.m.length);
-  return { id: d.id, t: text(d.t, 80), about: text(d.about, 600), side: d.side === 'b' ? 'b' : 'w', colour: Number.isInteger(d.colour) && d.colour >= 0 && d.colour < 8 ? d.colour : null, cover: Array.isArray(d.cover) ? legal(d.cover) : null, lines,
+  return { id: d.id, t: text(d.t, 80), about: text(d.about, 600), side: d.side === 'b' ? 'b' : 'w', colour: Number.isInteger(d.colour) && d.colour >= 0 && d.colour < 8 ? d.colour : null, cover: Array.isArray(d.cover) ? legal(d.cover) : null, at: Number.isFinite(d.at) ? d.at : 0, lines,
     notes: some(d.notes, v => text(v, 1000)), draw: some(d.draw, v => (Array.isArray(v) ? v : []).filter(x => square(x?.from) && square(x?.to) && PENS.includes(x.pen)).map(x => ({ from: x.from, to: x.to, pen: x.pen }))) };
 }
 // The study as the pages use it. nameOf(moves) names a line that has no name yet.

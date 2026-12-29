@@ -2,24 +2,26 @@
 // Run with: npm run test:browser   (add SHOTS=folder to keep screenshots)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import { readdirSync, readFileSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { Chess, key } from '../js/core.js';
+import { assets, database, root, serve } from './server.js';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const load = f => JSON.parse(readFileSync(join(root, 'data', f)));
 const pos = { ...load('replies.json').pos, ...load('repertoire.json').pos };
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const counts = { 'caro-kann-defense': 7, 'ruy-lopez': 3 }, likers = []; let likesOff = false; // a stand-in for functions/api/likes.js, which core.test.js tests
-const server = http.createServer(async (q, r) => {
-  if (q.url === '/api/likes') { let b = ''; for await (const c of q) b += c; r.writeHead(likesOff ? 204 : 200, { 'content-type': 'application/json' }); if (likesOff) return r.end(); if (q.method === 'GET') return r.end(JSON.stringify({ counts })); const d = JSON.parse(b); likers.push(d); counts[d.id] = (counts[d.id] || 0) + (d.on ? 1 : -1); return r.end(JSON.stringify({ count: counts[d.id] })); }
-  const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname));
-  try { const b = await readFile(join(root, p === '/' ? 'index.html' : p)); r.writeHead(200, { 'content-type': types[extname(p) || '.html'] || 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); }
+const env = { DB: database(), ASSETS: assets, GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsecret' }, json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
+let down = false; // the accounts can't be reached
+const server = serve(env, (q, url, text) => {
+  if (down && url.pathname !== '/api/likes') return new Response('', { status: 200 }); if (url.pathname !== '/api/likes') return null; if (likesOff) return new Response(null, { status: 204 }); if (q.method === 'GET') return json({ counts });
+  const d = JSON.parse(text); likers.push(d); counts[d.id] = (counts[d.id] || 0) + (d.on ? 1 : -1); return json({ count: counts[d.id] });
 });
+// What Lichess and Google answer to our server.
+let nonce = ''; const real = globalThis.fetch, jwt = c => 'h.' + Buffer.from(JSON.stringify(c)).toString('base64url') + '.s';
+globalThis.fetch = async (u, o) => u === 'https://lichess.org/api/token' ? json({ access_token: 'x' }) : u === 'https://lichess.org/api/account' ? json({ id: 'litester', username: 'LiTester' }) : u === 'https://oauth2.googleapis.com/token' ? json({ id_token: jwt({ iss: 'accounts.google.com', aud: 'gid', sub: '42', nonce, exp: Date.now() / 1000 + 99 }) }) : real(u, o);
 
 // The same fields and layout as the real answers, with invented names.
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', DAY = 864e5, now = Date.now();
@@ -43,7 +45,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const puzzles = []; let puzzlesAsked = 0, level;
 const liPuzzle = (id, rating, pgn, solution) => ({ game: { id: 'g' + id, perf: { key: 'rapid', name: 'Rapid' }, rated: true, players: [], pgn, clock: '10+0' }, puzzle: { id, rating, plays: 10, solution, themes: ['opening'], initialPly: pgn.split(' ').length - 1 } });
 
-let browser, page, base, asked = 0; const errors = [];
+let device, browser, ctx, page, base, asked = 0; const errors = [];
 const wait = ms => page.waitForTimeout(ms), text = s => page.locator(s).innerText();
 const shot = async n => { if (process.env.SHOTS) { await mkdir(process.env.SHOTS, { recursive: true }); await wait(250); await page.screenshot({ path: join(process.env.SHOTS, n + '.png') }); } };
 const played = () => page.locator('.words span:not(.caret)').allInnerTexts();
@@ -56,8 +58,7 @@ test.before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://localhost:${server.address().port}/`;
   const args = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
   browser = await chromium.launch({ args }).catch(() => chromium.launch({ args, channel: 'chrome' }));
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-  await ctx.route('**/*', async r => {
+  const fakes = ctx => ctx.route('**/*', async r => {
     const u = r.request().url(), send = j => r.fulfill({ json: j, headers: cors });
     if (u.startsWith(base)) return r.continue();
     if (u.endsWith('/archives')) return send({ archives: [...new Set([now - 800 * DAY, now - DAY].map(month))].map(m => 'https://api.chess.com/pub/player/tester/games/' + m) });
@@ -71,8 +72,10 @@ test.before(async () => {
     if (u.includes('/api/account')) return send({ username: 'LiTester' });
     if (u.includes('/api/puzzle/batch/mix')) { puzzlesAsked++; level = new URL(u).searchParams.get('difficulty'); const p = puzzles.shift(); return p ? p === 429 ? r.fulfill({ status: 429, headers: cors }) : send({ puzzles: p }) : r.abort(); }
     if (u.includes('explorer.')) { asked++; return send({ white: 6000, draws: 1000, black: 3000, moves: new Chess(new URL(u).searchParams.get('fen')).moves().slice(0, 10).map((san, i) => ({ san, white: 300 * (i + 1), draws: 50, black: 150 })) }); }
+    if (u.includes('accounts.google.com')) { const q = new URL(u).searchParams; nonce = q.get('nonce'); return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(q.get('redirect_uri') + '?code=abc&state=' + q.get('state'))})</script>` }); }
     return r.abort();
   });
+  device = async () => { const c = await browser.newContext({ viewport: { width: 1280, height: 820 } }); await fakes(c); return c; }; ctx = await device();
   page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && m.location().url.startsWith(base)) errors.push(m.text()); });
 });
 test.after(async () => { await browser?.close(); server.close(); });
@@ -241,7 +244,7 @@ test('study: percentages from data/stats.json, without a login', async () => {
   await page.unroute('**/data/extra.json'); await page.unroute('**/data/stats.json*'); await open('#studies'); await page.reload();
 });
 test('games: import, search, filter and removing', async () => {
-  await open('#games'); assert.equal(await page.locator('nav a').count(), 6); await shot('games-empty'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
+  await open('#games'); assert.equal(await page.locator('nav a').count(), 7); await shot('games-empty'); await page.fill('#u1', 'Tester'); await page.click('#run'); await page.locator('[data-game]').first().waitFor();
   const row = name => page.locator('[data-game]', { hasText: name }), result = l => l.locator('.res').getAttribute('aria-label');
   assert.equal(await page.locator('[data-game]').count(), 4); // not the aborted one, the one without moves, or the one from years ago
   assert.equal(await result(row('Foe3')), 'draw'); assert.equal(await result(row('Foe2')), 'lost'); assert.match(await row('Foe2').innerText(), /Foe2\s+\(1500\)\s+you\s+\(1510\)/); assert.doesNotMatch(await text('#games'), /\b(won|lost)\b/);
@@ -381,6 +384,25 @@ test('minigames: crazy puzzles', async () => {
   await page.reload(); await said(/mate in/); assert.equal(await low('#above b'), k.t); await solve(k); await page.click('[data-do=next]'); await said(/mate in/); assert.deepEqual(await saved(), { total: 61, done: [] });
   await page.click('#top button'); await page.locator('.card').first().waitFor(); assert.match(await low('#panel'), /61 solved/);
 });
+test('account: logging in, a second device, working offline, logging out and deleting', async () => {
+  const main = page, two = await (await device()).newPage(), problems = []; two.on('pageerror', e => problems.push(e.message)); two.on('console', m => { if (m.type() === 'error' && /Content Security/.test(m.text())) problems.push(m.text()); });
+  const on = async (p, f) => { page = p; try { return await f(); } finally { page = main; } }, get = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), k), kept = p => p.locator('#saved', { hasText: 'everything is saved' }).waitFor(), log = (p, who) => p.locator(`a.login[href^="/api/login/${who}"]`).click(), rows = t => env.DB.db.prepare('SELECT * FROM ' + t).all();
+  await page.evaluate(() => { localStorage.setItem('puzzleRating', '{"rating":1700,"n":9,"solved":9,"best":4}'); localStorage.removeItem('lichess'); localStorage.removeItem('rush'); }); await open('#account'); await page.locator('.login').nth(1).waitFor(); await shot('account-out'); await page.reload(); await log(page, 'lichess'); await kept(page); await shot('account');
+  assert.equal(new URL(page.url()).search, ''); assert.equal(await page.inputValue('#myName'), 'LiTester'); assert.equal((await get(page, 'lichess')).name, 'LiTester'); assert.ok(!(await page.evaluate(() => document.cookie)).includes('lichess')); assert.equal(rows('users').length, 1); assert.ok(!rows('saves')[0].data.includes('"token"')); // the token stays in the browser
+  assert.equal(JSON.parse(rows('saves')[0].data).puzzleRating.rating, 1700); await page.fill('#myName', 'Art'); await page.waitForFunction(() => fetch('/api/me').then(r => r.json()).then(d => d.user.name === 'Art'));
+  // the other device did something else before it logged in, with Google that was added to the same account
+  await log(page, 'google'); await page.locator('.learned li').nth(1).waitFor(); assert.equal(rows('users').length, 1);
+  await on(two, async () => { await open('#studies'); await page.click('[data-do=add]'); await page.click('[data-fav=ruy-lopez]'); await page.click('#openings-window [data-close]'); await page.evaluate(() => localStorage.setItem('rush', '{"best":12,"runs":1,"solved":12}')); await page.reload(); await open('#account'); await log(page, 'google'); await kept(page); await page.click('nav a[href="#stats"]'); await page.getByText('1700').waitFor(); assert.match(await text('#panel'), /12\s+record/); await page.click('nav a[href="#studies"]'); await page.locator('[data-open=ruy-lopez]').waitFor(); });
+  await page.reload(); await open('#studies'); await page.locator('[data-open=ruy-lopez]').waitFor(); assert.equal((await get(page, 'rush')).best, 12); assert.equal((await get(page, 'puzzleRating')).rating, 1700); // and back on the first one
+  // a change goes along by itself; one that can't be sent waits
+  const version = () => rows('saves')[0].version, v = version(); await page.click('[data-open=ruy-lopez]'); await page.locator('#panel .star').click(); for (let i = 0; i < 80 && version() === v; i++) await wait(100); assert.ok(version() > v); assert.ok(!JSON.parse(rows('saves')[0].data).settings.fav.includes('ruy-lopez'));
+  down = true; await page.locator('#panel .star').click(); await page.click('nav a[href="#account"]'); await page.locator('#saved', { hasText: 'not saved' }).waitFor({ timeout: 9000 }); await page.click('[data-do=logout]'); await page.locator('#msg', { hasText: 'couldn\'t be saved' }).waitFor(); assert.ok(await get(page, 'puzzleRating')); down = false;
+  await on(two, async () => { await page.reload(); await open('#puzzles'); await page.evaluate(() => {}); await open('#studies'); await page.locator('[data-open]').first().waitFor(); }); // meanwhile somewhere else
+  await page.click('[data-do=logout]'); await page.locator('a.login').first().waitFor(); assert.equal(await get(page, 'puzzleRating'), null); assert.equal(await get(page, 'lichess'), null); assert.equal(await get(page, 'account'), null); assert.ok(JSON.parse(rows('saves')[0].data).settings.fav.includes('ruy-lopez')); assert.equal(rows('sessions').length, 1);
+  await on(two, async () => { await page.reload(); await open('#account'); await kept(page); await page.click('[data-do=erase]'); assert.equal(rows('users').length, 1); await page.click('[data-do=erase]'); await page.locator('#msg', { hasText: 'deleted' }).waitFor(); }); for (const t of ['users', 'identities', 'sessions', 'saves']) assert.equal(rows(t).length, 0, t); assert.equal((await get(two, 'puzzleRating')).rating, 1700);
+  await on(two, async () => { for (const p of ['privacy', 'terms']) { await page.goto(base + p); await shot(p); assert.ok((await text('main')).length > 900); } }); assert.deepEqual(problems, []); await two.context().close();
+  await page.goto(base + '?login=taken#account'); await page.locator('#msg', { hasText: 'another account' }).waitFor(); assert.equal(new URL(page.url()).search, '');
+});
 test('while the site loads you see the page in outline', async () => {
   let go; const held = new Promise(r => { go = r; }); await page.route('**/data/openings.json', async r => { await held; await r.continue().catch(() => {}); });
   for (const [h, view, board] of [['studies', 'studies', false], ['study-london-system', 'study', true], ['puzzles', 'puzzles', true], ['stats', 'stats', false]]) {
@@ -390,9 +412,12 @@ test('while the site loads you see the page in outline', async () => {
   await page.unroute('**/data/openings.json');   await open('#study-london-system'); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await page.locator('.ph').count(), 0);
   const listed = await page.locator('link[rel=modulepreload]').evaluateAll(l => l.map(e => e.getAttribute('href')).filter(h => h.startsWith('js/')).sort()); assert.deepEqual(listed, readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).sort()); // a new file belongs in index.html too
 });
+test('the headers fit the small scripts in index.html', () => {
+  const html = readFileSync(join(root, 'index.html'), 'utf8'), headers = readFileSync(join(root, '_headers'), 'utf8'); for (const [, s] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.ok(headers.includes(`'sha256-${createHash('sha256').update(s).digest('base64')}'`), 'run python3 tools/build_headers.py');
+});
 test('nothing sticks out on a phone, and no script errors', async () => {
   await page.setViewportSize({ width: 390, height: 780 });
-  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'rush', 'stats', 'settings', 'minigames', 'minigame-blind', 'minigame-crazy']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); if (h.startsWith('play') || h === 'puzzles' || h === 'minigame-crazy') assert.ok(await page.locator('.toolbar small').first().isVisible()); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
+  for (const h of ['studies', 'study-london-system', 'play-london-system', 'games', 'import', 'puzzles', 'rush', 'stats', 'settings', 'account', 'minigames', 'minigame-blind', 'minigame-crazy']) { await open('#' + h); if (h === 'settings') { await page.click('[data-rating-by=chesscom]'); await page.focus('.info button'); } await wait(300); if (h.startsWith('play') || h === 'puzzles' || h === 'minigame-crazy') assert.ok(await page.locator('.toolbar small').first().isVisible()); await shot('phone-' + h); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, h); }
   const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await open('#play-london-system'); await page.click('[data-small] summary'); await page.click('#options summary'); await shot('phone-flashcards-options'); await fits(); await page.click('[data-small] summary'); await open('#studies'); await page.click('[data-do=add]'); await shot('phone-openings'); await fits(); await page.keyboard.press('Escape'); await page.click('[data-do=add]'); await page.click('[data-create]'); await page.locator('#ownName').waitFor(); await square('e2'); await square('e4'); await shot('phone-make'); await fits(); await page.click('[data-do=erase]'); await page.click('[data-do=erase]'); await page.locator('[data-do=add]').waitFor(); await open('#study-london-system');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await shot('phone-study-light'); await page.click('[data-do=branches]'); await shot('phone-branches-light'); await fits(); await page.setViewportSize({ width: 1280, height: 820 }); await shot('branches-light'); await page.keyboard.press('Escape'); await shot('study-light'); await open('#studies');

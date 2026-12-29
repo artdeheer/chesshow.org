@@ -8,8 +8,8 @@ Static chess site: studies, reply (practise lines, `flashplay` in the code), and
 - **The look.** The colours are our own dark blue-grey, warm white and gold (inspired by Monkeytype; don't copy its theme values), the fonts are Roboto Mono and Lexend Deca, and the shapes are like chess.com's: a panel card beside the board, chunky buttons, marks on the board. The top bar has no background: only the logo and plain links. No chess.com logo, artwork or name in the design. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
 - **Words.** Openings are called *studies*, practising is *reply* (you reply to the moves of the site; still `flashplay` and `#play-` in the code). Interface text is short and lowercase, but the name is written "Chesshow", and the menu, titles, switches and minigames are in capitals in their own font (CSS does that, write the text in lowercase; put chess moves in `class="san"`); explanations are normal sentences.
 - **Checked moves only.** London moves are checked with Stockfish. Never add a White move the build tool warns about without a note that says why.
-- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `puzzles`, `puzzleRating`, `rush`, `ratings`, `minigames`, `own`, `likes`, `likesBy`) without converting what's stored.
-- **Hardly any server, and no tracking.** The browser talks directly to chess.com and Lichess. The one thing on the server is counting likes: `functions/api/likes.js`, a Cloudflare Pages Function with a D1 database (`DB`, tables in `migrations/`; the dev site has its own database). It keeps no names and no addresses. The site must keep working without it.
+- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `puzzles`, `puzzleRating`, `rush`, `ratings`, `minigames`, `own`, `ownGone`, `likes`, `likesBy`, `account`) without converting what's stored.
+- **Hardly any server, and no tracking.** The browser talks directly to chess.com and Lichess. On the server are only likes (`functions/api/likes.js`) and optional accounts (`functions/api/[[path]].js`): Cloudflare Pages Functions with a D1 database (`DB`, tables in `migrations/`; the dev site has its own database, never use the real one there). No passwords, email addresses, tokens or games on the server. The site must keep working without it.
 
 ## Logo and favicon
 
@@ -30,7 +30,7 @@ The owner chose these two. Use them as they are; don't draw, generate or pick an
 ## Test before every commit
 
 ```
-npm test                 # logic, a second
+npm test                 # logic and accounts on the server, some seconds
 npm install              # once, for the browser test
 npx playwright install chromium   # once, if Chrome isn't installed
 npm run test:browser     # clicks through the whole site, about half a minute
@@ -44,7 +44,7 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 | Area | Files |
 |---|---|
 | Content: lines and explanations | `data/`, `tools/` |
-| Training: studies, analysis board, flashplay | `js/studies.js`, `js/create.js`, `js/own.js`, `js/likes.js`, `functions/`, `js/flashplay.js`, `js/puzzles.js`, `js/rush.js`, `js/mystats.js`, `js/board.js`, `js/people.js`, `js/explore.js`, `js/branches.js`, `js/stats.js` |
+| Training: studies, analysis board, flashplay | `js/studies.js`, `js/create.js`, `js/own.js`, `js/likes.js`, `js/account.js`, `js/sync.js`, `functions/`, `js/flashplay.js`, `js/puzzles.js`, `js/rush.js`, `js/mystats.js`, `js/board.js`, `js/people.js`, `js/explore.js`, `js/branches.js`, `js/stats.js` |
 | Games: import and review | `js/games.js`, `js/remote.js`, `js/engine.js` |
 | Minigames: the list, blind guessing and crazy puzzles | `js/minigames.js`, `js/blind.js`, `js/crazy.js` |
 | Shared, one agent at a time | `js/core.js`, `js/state.js`, `js/ui.js`, `js/app.js`, `js/settings.js`, `css/`, `index.html`, `tests/` |
@@ -61,6 +61,8 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - The analysis has two tabs. *Lines*: every line still possible from the board, the most played next move on top; a line you press gets one of the colours `--line-0` to `--line-7` and an arrow in it (`picks` and `colours()` in `studies.js`). *Moves*: the moves with their percentage; pressing one plays it.
 - `index.html` draws placeholders until the site is loaded (`body.loading`, the small script under `main`) and preloads every file in `js/`; a new page or file has to be added there, and the browser test checks the files.
 - Studies people make: `own.js` has the logic without page code (what's saved, reading a PGN with variations, `playMove()`), `create.js` the page (`#edit-`), and `state.js` saves them under `own`. `clean()` checks what comes out of storage or a backup. Notes and drawings are kept per position. A pencil on another study makes a copy to change.
+- Accounts: `account.js` is the page and the saving, `sync.js` puts two versions together (tested in Node). What goes along is listed in `KEYS`, in `sync.js` and in `functions/api/[[path]].js`; a new thing people can reach belongs in both, with a rule in `HOW` in `sync.js`, and in `privacy.html`. `save()` in `remote.js` tells `account.js` that something changed. `tests/server.js` runs the site with its functions and a database in memory: `node tests/server.js 8080`.
+- `_headers` says what browsers may load. After changing a small script inside `index.html`, or using another site, run `python3 tools/build_headers.py` (and change the list there).
 - `likes.js`: hearts. Your own are in `likes`; without the server there are no numbers, but liking works.
 - You choose the line you play in reply (`linesHtml()`): one line, or all main lines mixed.
 - Analysis (`#study-`) and reply (`#play-`) are two halves of one page: `head()` in `studies.js` is the shared top of the panel with the switch. The board must stay in exactly the same place; the browser test checks that.

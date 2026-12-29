@@ -16,8 +16,8 @@ nav .gear{display:flex;align-items:center}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-block:14px 40px}
 #top:empty,#panel:empty,#under:empty{display:none}
 #panel{display:grid;gap:var(--gap-big);align-content:start}
-[data-view=studies] main,[data-view=games] main:not(:has(#games)),[data-view=import] main,:is([data-view=settings],[data-view=stats]) main{max-width:var(--page-text)}
-[data-view=studies] #play,[data-view=games] #play,[data-view=import] #play,:is([data-view=settings],[data-view=stats]) #play{display:none}
+[data-view=studies] main,[data-view=games] main:not(:has(#games)),[data-view=import] main,:is([data-view=settings],[data-view=stats],[data-view=account]) main{max-width:var(--page-text)}
+[data-view=studies] #play,[data-view=games] #play,[data-view=import] #play,:is([data-view=settings],[data-view=stats],[data-view=account]) #play{display:none}
 #stage{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px}
 @media(min-width:860px){
   /* the board is as large as the height allows, after the bar and what stands above and below it; the panel gets the rest */
@@ -237,7 +237,7 @@ button.add{background:none;box-shadow:inset 0 0 0 2px var(--bg-alt);color:var(--
 [data-view=stats] h3{font-family:var(--font-title);letter-spacing:var(--space-game);text-transform:uppercase;font-size:var(--size-small)}[data-view=stats] h3 span{margin-left:6px;letter-spacing:0;text-transform:none;font-family:var(--font)}
 .learned{display:grid;gap:6px;margin:0}.learned>li{display:block;border-radius:var(--radius);background:var(--bg-alt)}.learned ul{margin:0;padding:0 16px 12px}.learned :is(summary,.flat),.learned ul li{display:grid;grid-template-columns:minmax(0,1fr) auto 90px 4ch;gap:4px 16px;align-items:center;width:100%;padding:12px 16px;color:var(--text)}.learned ul li{grid-template-columns:minmax(0,1fr) auto 90px;padding:7px 0;border-top:1px solid var(--bg);font-size:var(--size-small)}.learned summary{border-radius:var(--radius)}.learned summary:hover{color:var(--accent)}.learned b{text-align:right;font-weight:var(--weight-strong)}.count{text-align:right;font-size:var(--size-small)}.count small{color:var(--text-soft);font-size:inherit;margin-left:6px}
 @media(max-width:560px){.learned :is(summary,.flat){grid-template-columns:minmax(0,1fr) auto}.learned :is(summary,.flat) .count{text-align:left}.learned :is(summary,.flat) .bar{display:none}.learned :is(summary,.flat) b{grid-area:1/2}.learned ul li{grid-template-columns:minmax(0,1fr) auto}.learned ul .bar{display:none}}
-@media(max-width:560px){nav a{padding-inline:6px}nav{justify-content:space-between;width:calc(100% + 16px)}.tiles{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}}
+@media(max-width:560px){nav{display:contents}.links{order:3;width:calc(100% + 16px);margin-inline:-8px;justify-content:space-between}.icons{margin-right:-8px}.tiles{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}}
 /* while the site loads: the page in outline, so that nothing jumps when it's there. index.html fills it in */
 .loading #eval{visibility:hidden}.loading #grip,.loading #under:empty{display:none}
 .loading #board{background:conic-gradient(var(--square-dark) 25%,var(--square-light) 0 50%,var(--square-dark) 0 75%,var(--square-light) 0) 0 0/25% 25%;opacity:.5}
@@ -268,3 +268,9 @@ button.add{background:none;box-shadow:inset 0 0 0 2px var(--bg-alt);color:var(--
 .hello #logo .dot{animation:dot 1.5s linear backwards}.hello #logo h1{animation:name 1.7s ease-out backwards}.loading.hello #logo :is(path,h1){animation-play-state:paused}
 @keyframes dot{0%{opacity:0;transform:translateY(-420px);animation-timing-function:ease-in}4%{opacity:1}16%{transform:none;animation-timing-function:ease-out}19%{transform:scale(1.3,.7)}26%{transform:translateY(-70px);animation-timing-function:ease-in}33%{transform:none}37%{transform:scale(1.45,.55)}42%{transform:scale(.72,1.35)}50%{transform:scale(1.14,.88)}58%{transform:scale(.95,1.05)}68%,100%{transform:none}}
 @keyframes name{0%,52%{opacity:0;transform:translateX(-10px)}78%,100%{opacity:1;transform:none}}
+.links,.icons{display:flex}
+/* account */
+.logins{display:grid;gap:10px;max-width:340px}.btn.login{width:fit-content}.btn.login.chief{width:100%;min-height:52px;background:var(--accent);color:var(--on-accent);font-weight:var(--weight-strong);box-shadow:var(--edge)}.btn.login.chief:hover{filter:brightness(1.1)}.btn.login.chief+.chief{background:var(--text);color:var(--bg)}
+.kept{display:flex;gap:8px;align-items:center;font-size:var(--size-small)}.kept .icon{width:18px;height:18px;color:var(--best)}[data-view=account] .learned .flat{grid-template-columns:minmax(0,1fr) auto}
+/* the pages with only text: privacy and terms */
+.text main{max-width:var(--page-text);gap:14px}.text h2{margin-top:14px;font-size:var(--size-big)}.text h1{font-size:var(--size-title)}.text ul{list-style:disc;margin:0;padding-left:22px}.text li{display:list-item}.text header{min-height:var(--bar)}.text header a{font:var(--weight-title) var(--size-title) var(--font-title);color:var(--text);text-decoration:none}

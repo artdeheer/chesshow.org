@@ -1,0 +1,5 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-WE2lmpOgLjvWnKcE7vR5rOQJxJxQ2eJ2l7NXa3RdSf8=' 'sha256-BNUe3qIKS2kAM1oPpFpNk8LUIKWQsLsQjPEaK0gfhKk=' 'sha256-nZG05PsFeeLfmD+2gFt0fOq4TjEp8jjt2/zNxzwNnws='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lichess.org https://explorer.lichess.org https://api.chess.com; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

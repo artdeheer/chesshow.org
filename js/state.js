@@ -25,7 +25,8 @@ export const studies = [londonStudy,
   ...names.filter(f => !f.t.startsWith('London System')).map(f => ({ id: slug(f.t), t: f.t, f, n: f.v.length }))].sort((a, b) => b.n - a.n);
 export const byId = Object.fromEntries(studies.map(s => [s.id, s]));
 
-export const cfg = { user: '', liUser: '', months: 3, ...read('settings') };
+const USUAL = { user: '', liUser: '', months: 3 };
+export const cfg = { ...USUAL, ...read('settings') };
 // Also after importing a file, which may hold anything.
 export const tidyCfg = () => { for (const k of ['sel', 'side']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {}; };
 tidyCfg();
@@ -86,6 +87,12 @@ const nameOf = moves => { const o = openingName(moves); return o ? o.v ? `${o.t}
 const put = d => { const st = build(d, nameOf); byId[d.id] = st; return st; };
 export function loadOwn() { own.forEach(s => delete byId[s.id]); const l = read('own'); own = (Array.isArray(l) ? l : []).map(clean).filter(Boolean).map(put); }
 const keepOwn = () => save('own', own.length ? own.map(s => ({ ...s.own, lines: s.own.lines.filter(l => l.m.length) })) : null);
-export function saveOwn(d) { const st = put(d), i = own.findIndex(s => s.id === d.id); if (i < 0) { own.push(st); favourite(d.id); } else own[i] = st; keepOwn(); return st; } // a new one also comes on the first page
-export function deleteOwn(id) { own = own.filter(s => s.id !== id); delete byId[id]; if (Array.isArray(cfg.fav)) { cfg.fav = cfg.fav.filter(x => x !== id); } delete cfg.sel[id]; delete cfg.side[id]; saveCfg(); keepOwn(); }
+export function saveOwn(d) { d.at = Date.now(); const st = put(d), i = own.findIndex(s => s.id === d.id); if (i < 0) { own.push(st); favourite(d.id); } else own[i] = st; keepOwn(); return st; } // a new one also comes on the first page
+export function deleteOwn(id) { save('ownGone', { ...read('ownGone'), [id]: Date.now() }); own = own.filter(s => s.id !== id); delete byId[id]; if (Array.isArray(cfg.fav)) { cfg.fav = cfg.fav.filter(x => x !== id); } delete cfg.sel[id]; delete cfg.side[id]; saveCfg(); keepOwn(); }
 loadOwn();
+// Everything again from what's saved, after a backup or an account brought other things.
+export function reloadAll() {
+  prog.s = { cards: {}, done: {}, ...read('progress') }; for (const k of Object.keys(cfg)) delete cfg[k]; Object.assign(cfg, USUAL, read('settings')); tidyCfg();
+  for (const k of Object.keys(mini)) delete mini[k]; Object.assign(mini, read('minigames')); loadOwn();
+  for (const s of studies) if (s.moves && cfg.side[s.id] && cfg.side[s.id] !== s.side) setSide(s, cfg.side[s.id]);
+}
