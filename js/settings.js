@@ -1,7 +1,8 @@
 // Theme, and moving your progress to another browser.
-import { save, esc, cfg, saveCfg, prog, saveProg, mini, saveMini, tidyCfg, myRating, ratingBy, ratingFrom } from './state.js';
+import { save, esc, cfg, saveCfg, prog, saveProg, mini, saveMini, tidyCfg, myRating, ratingBy, ratingFrom, read } from './state.js';
 import { $, addPage, show, say, messageLine, info, icon } from './ui.js';
 import * as flashplay from './flashplay.js';
+import { play } from './sound.js';
 
 const THEMES = ['dark', 'light']; // each one is a block in css/theme.css; the first is the default, and ICONS in ui.js has a picture for each
 const setTheme = t => { cfg.theme = t; document.documentElement.dataset.theme = t; saveCfg(); };
@@ -17,27 +18,28 @@ function ratingView() {
 let confirmReset = false;
 const settingsView = () => `<h2>settings</h2>
   <div class="stack"><h3>theme</h3><div class="joined" role="group" aria-label="theme">${THEMES.map(t => `<button data-theme-set="${t}" aria-pressed="${(cfg.theme || THEMES[0]) === t}">${icon(t)}${t}</button>`).join('')}</div></div>
+  <div class="stack"><h3>sound</h3><div class="joined" role="group" aria-label="sound">${['on', 'off'].map(x => `<button data-sound="${x}" aria-pressed="${!!cfg.quiet === (x === 'off')}">${icon(x)}${x}</button>`).join('')}</div></div>
   ${ratingView()}
   <div class="stack"><h3>your progress is saved in this browser</h3><div class="row"><button class="press" data-do="export">${icon('save')}save a backup</button><button class="press" data-do="import">${icon('load')}load a backup</button><input type="file" id="file" accept=".json" hidden><button class="danger" data-do="reset">${confirmReset ? 'click again to erase' : 'erase'}</button></div>${messageLine('')}</div>
-  <p class="soft">The London lines were chosen with help from Claude and checked with Stockfish 19. Other studies use the names and moves from the public-domain Lichess openings list, and those moves aren't all good ones. Stockfish is <a href="https://github.com/nmrugg/stockfish.js">free software under the GPL</a>.</p>`;
+  <p class="soft">The London lines were chosen with help from Claude and checked with Stockfish 19. Names of openings come from the public-domain Lichess openings list. Stockfish is <a href="https://github.com/nmrugg/stockfish.js">free software under the GPL</a>.</p>`;
 
 async function importFile(f) {
   try {
     const d = JSON.parse(await f.text()); if (!d.progress?.cards || !d.progress?.done) throw 0;
-    prog.s = d.progress; saveProg(); Object.assign(cfg, d.settings); tidyCfg(); Object.assign(mini, d.minigames); saveMini(); setTheme(cfg.theme || THEMES[0]); flashplay.reset(); say('Backup loaded.'); show();
+    prog.s = d.progress; saveProg(); Object.assign(cfg, d.settings); tidyCfg(); Object.assign(mini, d.minigames); saveMini(); if (d.puzzleRating) save('puzzleRating', d.puzzleRating); setTheme(cfg.theme || THEMES[0]); flashplay.reset(); say('Backup loaded.'); show();
   } catch { say('That file isn\'t a backup from this site.'); }
 }
 
 addPage('settings', {
   tab: 'settings', panel: settingsView, leave() { confirmReset = false; },
-  click(d) { if (d.themeSet) { setTheme(d.themeSet); show(); } if (d.ratingBy) { cfg.ratingBy = d.ratingBy; saveCfg(); show(); } },
+  click(d) { if (d.themeSet) { setTheme(d.themeSet); show(); } if (d.sound) { cfg.quiet = d.sound === 'off'; saveCfg(); play('right'); show(); } if (d.ratingBy) { cfg.ratingBy = d.ratingBy; saveCfg(); show(); } },
   change(e) {
     if (e.id === 'file' && e.files[0]) importFile(e.files[0]);
     if (e.id === 'own') { const n = parseInt(e.value); cfg.ownRating = n ? Math.max(400, Math.min(3500, n)) : null; saveCfg(); show(); }
   },
   do: {
-    export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ progress: prog.s, settings: cfg, minigames: mini })], { type: 'application/json' })); a.download = 'chesshow-backup.json'; a.click(); },
+    export() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ progress: prog.s, settings: cfg, minigames: mini, puzzleRating: read('puzzleRating') })], { type: 'application/json' })); a.download = 'chesshow-backup.json'; a.click(); },
     import() { $('#file').click(); },
-    reset() { if (!confirmReset) { confirmReset = true; return show(); } prog.s = { cards: {}, done: {} }; saveProg(); Object.keys(mini).forEach(k => delete mini[k]); saveMini(); save('puzzles', null); flashplay.reset(); confirmReset = false; say('Progress erased.'); show(); },
+    reset() { if (!confirmReset) { confirmReset = true; return show(); } prog.s = { cards: {}, done: {} }; saveProg(); Object.keys(mini).forEach(k => delete mini[k]); saveMini(); save('puzzles', null); save('puzzleRating', null); flashplay.reset(); confirmReset = false; say('Progress erased.'); show(); },
   },
 });

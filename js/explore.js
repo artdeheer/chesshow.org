@@ -103,3 +103,15 @@ export function treeRows(root, show, moves = []) {
   };
   return { rows: kids(root).map(row), on };
 }
+// Gives every branch a place: x is how many times it split off, y a row. The biggest branch goes straight on, the others above and below it.
+export function layout(rows) {
+  const out = []; let y = 0, deep = 0;
+  const place = (r, x) => {
+    deep = Math.max(deep, x); const big = [...r.rows].sort((a, b) => b.leaves - a.leaves), order = big.length ? [big[0]] : [];
+    big.slice(1).forEach((k, i) => i % 2 ? order.unshift(k) : order.push(k));
+    const at = { r, x, kids: order.map(k => place(k, x + 1)) };
+    at.y = at.kids.length ? at.kids.find(k => k.r === big[0]).y : y++;
+    out.push(at); return at;
+  };
+  rows.forEach(r => place(r, 0)); return { all: out, wide: deep + 1, high: y };
+}

@@ -2,19 +2,28 @@ import { PIECES } from './pieces.js';
 
 const FILES = 'abcdefgh';
 
-// A small chessboard: drag or click to move, highlights and arrows.
+const line = (from, to, w) => { // an arrow between two squares as SVG, w: thickness
+  const [x1, y1] = from.map(v => v + .5), [x2, y2] = to.map(v => v + .5), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+  const bx = x2 - ux * .42, by = y2 - uy * .42, h = w / 2 + .185;
+  return `<line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width="${w}"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * h} ${by + ux * h}L${bx + uy * h} ${by - ux * h}Z"/>`;
+};
+const pen = e => e.shiftKey ? e.altKey ? 'yellow' : 'red' : e.altKey ? 'blue' : 'green'; // the same keys as on Lichess
+
+// A small chessboard: drag or click to move, highlights and arrows. With the right mouse button you draw
+// your own arrows, and circles on squares; they go when you click or when the pieces move.
 export class Board {
   constructor(el, onMove) {
     this.el = el; this.onMove = onMove; this.flipped = false;
-    this.chess = null; this.movable = false; this.sel = null; this.arrows = []; this.last = null;
+    this.chess = null; this.movable = false; this.sel = null; this.arrows = []; this.last = null; this.tip = null; this.drawn = []; this.pen = null; this.placed = '';
     this.pieces = new Map();
-    el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><span id="badge" aria-hidden="true"></span>';
-    [this.sqEl, this.pcEl, this.arEl, this.bdEl] = el.children;
+    el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><svg id="drawn" viewBox="0 0 8 8" aria-hidden="true"></svg><span id="badge" aria-hidden="true"></span>';
+    [this.sqEl, this.pcEl, this.arEl, this.drEl, this.bdEl] = el.children;
     this.drawSquares();
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
     el.addEventListener('pointerup', e => this.up(e));
     el.addEventListener('pointercancel', () => this.cancel());
+    el.addEventListener('contextmenu', e => e.preventDefault());
   }
   xy(sq) {
     const f = FILES.indexOf(sq[0]), r = +sq[1] - 1;
@@ -35,11 +44,12 @@ export class Board {
     this.sqEl.innerHTML = h;
   }
   sq(s) { return this.sqEl.querySelector(`[data-sq="${s}"]`); }
-  set(chess, { last = null, arrows = [], movable = false, badge = null } = {}) {
-    this.badge = badge;
+  set(chess, { last = null, arrows = [], movable = false, badge = null, tip = null } = {}) { // tip: a square to point at
+    this.badge = badge; this.tip = tip;
     this.chess = chess; this.last = last; this.arrows = arrows; this.movable = movable; this.sel = null;
     const want = new Map();
     for (const row of chess.board()) for (const p of row) if (p) want.set(p.square, p.color + p.type);
+    const placed = [...want].join(); if (placed !== this.placed) { this.placed = placed; this.drawn = []; this.pen = null; }
     const spare = [];
     for (const [s, el] of this.pieces) if (want.get(s) !== el.dataset.p) { spare.push(el); this.pieces.delete(s); }
     for (const [s, p] of want) {
@@ -63,29 +73,40 @@ export class Board {
     }
   }
   marks() {
-    for (const q of this.sqEl.children) q.classList.remove('lm', 'sel', 'dot', 'cap', 'bad');
+    for (const q of this.sqEl.children) q.classList.remove('lm', 'sel', 'goal', 'take', 'bad', 'tip');
     if (this.last) for (const s of [this.last.from, this.last.to]) this.sq(s).classList.add('lm');
+    if (this.tip) this.sq(this.tip).classList.add('tip');
     if (this.sel) {
       this.sq(this.sel).classList.add('sel');
-      for (const m of this.chess.moves({ square: this.sel, verbose: true })) this.sq(m.to).classList.add(this.chess.get(m.to) ? 'cap' : 'dot');
+      for (const m of this.chess.moves({ square: this.sel, verbose: true })) this.sq(m.to).classList.add(this.chess.get(m.to) ? 'take' : 'goal');
     }
     const b = this.badge; this.bdEl.hidden = !b;
     if (b) { const [x, y] = this.xy(b.sq); this.bdEl.className = b.cls; this.bdEl.innerHTML = b.html; this.bdEl.style.left = Math.min(x + 1, 7.8) * 12.5 + '%'; this.bdEl.style.top = Math.max(y, .2) * 12.5 + '%'; }
-    this.arEl.innerHTML = this.arrows.map(a => {
-      const [x1, y1] = this.xy(a.from).map(v => v + .5), [x2, y2] = this.xy(a.to).map(v => v + .5);
-      const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
-      const bx = x2 - ux * .42, by = y2 - uy * .42, w = a.w ?? .17, h = w / 2 + .185; // w: thickness, o: opacity
-      return `<g class="${a.cls || ''}"${a.san ? ` data-arrow="${a.san}"` : ''} opacity="${a.o ?? 1}"><line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width="${w}"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * h} ${by + ux * h}L${bx + uy * h} ${by - ux * h}Z"/></g>`;
-    }).join('');
+    this.arEl.innerHTML = this.arrows.map(a => `<g class="${a.cls || ''}"${a.san ? ` data-arrow="${a.san}"` : ''} opacity="${a.o ?? 1}">${line(this.xy(a.from), this.xy(a.to), a.w ?? .17)}</g>`).join(''); // w: thickness, o: opacity
+    this.sketch();
   }
+  sketch() {
+    this.drEl.innerHTML = [...this.drawn, ...(this.pen ? [this.pen] : [])].map(d => { const [x, y] = this.xy(d.from);
+      return `<g class="${d.pen}">${d.from === d.to ? `<circle cx="${x + .5}" cy="${y + .5}" r=".455" stroke-width=".07"/>` : line(this.xy(d.from), this.xy(d.to), .16)}</g>`; }).join('');
+  }
+  // A wave of light over the board, starting at this square: for something you solved.
+  celebrate(sq) {
+    const [x, y] = this.xy(sq); for (const q of this.sqEl.children) { const [a, b] = this.xy(q.dataset.sq); q.style.setProperty('--far', Math.hypot(a - x, b - y).toFixed(2)); }
+    this.el.classList.remove('wave'); void this.el.offsetWidth; this.el.classList.add('wave');
+    clearTimeout(this.calm); this.calm = setTimeout(() => this.el.classList.remove('wave'), 1500);
+  }
+  wipe() { this.drawn = []; this.pen = null; this.sketch(); } // your own arrows
   point(arrows) { this.arrows = arrows; this.marks(); } // only other arrows; a piece you picked up stays picked up
   bad(sq) { this.sq(sq).classList.add('bad'); setTimeout(() => this.sq(sq).classList.remove('bad'), 700); }
   flip() { this.flipped = !this.flipped; this.drawSquares(); this.place(); this.marks(); }
   orient(flipped) { if (this.flipped !== flipped) this.flip(); }
   own(s) { const p = s && this.chess.get(s); return p && p.color === this.chess.turn(); }
   down(e) {
-    if (!this.movable || e.button) return;
     const s = this.at(e); if (!s) return;
+    if (e.button === 2) { this.pen = { from: s, to: s, pen: pen(e) }; try { this.el.setPointerCapture(e.pointerId); } catch {} return this.sketch(); }
+    if (e.button) return;
+    if (this.drawn.length) this.wipe();
+    if (!this.movable) return;
     if (this.sel && this.sel !== s && this.try(this.sel, s)) return;
     if (!this.own(s)) { this.sel = null; return this.marks(); }
     this.was = this.sel === s; this.sel = s; this.marks();
@@ -93,6 +114,7 @@ export class Board {
     try { this.el.setPointerCapture(e.pointerId); } catch {}
   }
   move(e) {
+    if (this.pen) { const s = this.at(e); if (s && s !== this.pen.to) { this.pen.to = s; this.sketch(); } return; }
     const d = this.drag; if (!d) return;
     if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
     d.on = true; d.el.classList.add('drag');
@@ -100,12 +122,16 @@ export class Board {
     d.el.style.left = (e.clientX - b.left) / b.width * 100 - 6.25 + '%'; d.el.style.top = (e.clientY - b.top) / b.height * 100 - 6.25 + '%';
   }
   up(e) {
+    if (this.pen) { // the same one again removes it
+      const n = this.pen, same = d => d.from === n.from && d.to === n.to, old = this.drawn.find(same); this.pen = null;
+      this.drawn = this.drawn.filter(d => !same(d)); if (old?.pen !== n.pen) this.drawn.push(n); return this.sketch();
+    }
     const d = this.drag; if (!d) return; this.drag = null;
     d.el.classList.remove('drag');
     if (d.on) { const t = this.at(e); if (!(t && t !== d.s && this.try(d.s, t))) { this.sel = null; this.place(); this.marks(); } }
     else if (this.was) { this.sel = null; this.marks(); }
   }
-  cancel() { if (this.drag) { this.drag.el.classList.remove('drag'); this.drag = null; this.place(); } }
+  cancel() { this.pen = null; this.sketch(); if (this.drag) { this.drag.el.classList.remove('drag'); this.drag = null; this.place(); } }
   try(from, to) {
     const m = this.chess.moves({ square: from, verbose: true }).filter(m => m.to === to);
     if (!m.length) return false;

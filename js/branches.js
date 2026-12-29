@@ -1,35 +1,34 @@
-// The branch view of a study: all its variations as a tree that folds.
-import { key, numbered } from './core.js';
-import { doneNodes, pathOf, treeRows } from './explore.js';
-import { esc, many, prog, sel } from './state.js';
-import { at, icon } from './ui.js';
+// The branches of a study: a small window over the page with all its lines as one tree. It grows from the left: the trunk is
+// what all lines share, and a branch is as thick as the number of lines that go through it.
+import { numbered } from './core.js';
+import { doneNodes, layout, pathOf, treeRows } from './explore.js';
+import { esc, prog, sel } from './state.js';
+import { $, icon } from './ui.js';
 
-let every = false, rowOf = new Map(), of = null;
-const folds = new Map(); // rows you folded in or out yourself, by the id of their first move
-const FEW = 24; // up to this many rows are all folded out
-export const twist = id => { const r = rowOf.get(id); if (r) folds.set(id, !r.open); };
-export const showEvery = on => { every = on; folds.clear(); };
-// Where a click goes: the moves up to the end of that row, and which of them is on the board.
-export function target(id) { const r = rowOf.get(id); return r && { moves: pathOf(r.last), ply: r.node.ply, line: r.last.ends[0]?.id || null }; }
+const COL = 96, ROW = 28, PAD = 14; // pixels
+let nodeOf = new Map();
+const box = $('#branches');
+box.addEventListener('click', e => { if (e.target === box || e.target.closest('[data-close]')) box.close(); }); // beside it, or the cross
+export const close = () => { if (box.open) box.close(); };
+// Where a click goes: the moves up to the end of that branch, and which of them is on the board.
+export function target(id) { const x = nodeOf.get(id); return x && { moves: pathOf(x.last), ply: x.node.ply, line: x.last.ends[0]?.id || null }; }
 
-// tree: lineTree() of the study, A: what's on the board, name(lines): the line they belong to
-export function branchesHtml(st, tree, through, A, name) {
-  if (of !== st) { of = st; folds.clear(); }
-  const selected = new Set(sel(st).lines), first = st.side === 'w' ? 0 : 1;
-  const done = doneNodes(tree, st.side, l => prog.learned(l), (l, i) => !!prog.card(l.cards[(i - first) / 2])), chosen = n => n.lines.some(l => selected.has(l));
-  const { rows, on } = treeRows(tree, n => every || done.has(n) || chosen(n), A.moves);
-  const count = l => l.reduce((a, r) => a + 1 + count(r.rows), 0), few = count(rows) <= FEW; rowOf = new Map();
-  const comesBack = () => { const l = through.get(key(at(A).fen())); return l ? 'back in ' + name(l) : 'not in this study'; };
-  function row(r) {
-    const { nodes } = r, last = nodes.at(-1), id = String(nodes[0].id), start = nodes[0].ply - 1;
-    const here = nodes.some(n => n.ply === A.ply && (n.off || on.has(n))), open = folds.get(id) ?? (few || (nodes[0].off || on.has(nodes[0])) && nodes[0].ply <= Math.max(1, A.ply));
-    nodes.forEach(n => rowOf.set(String(n.id), { node: n, last, open }));
-    const state = r.off ? 'off' : nodes.every(n => done.has(n)) ? 'done' : nodes.some(chosen) ? 'sel' : nodes.some(n => done.has(n)) ? 'part' : 'rest';
-    const ends = nodes.flatMap(n => n.ends).filter(l => !(st.checked && l.small)), t = r.off ? (here ? comesBack() : 'not in this study') : ends.map(l => l.t).join(', ');
-    const label = t ? `<small>${esc(t)}</small>` : '', said = { done: 'done', sel: 'selected, not done yet' }[state];
-    const text = here ? `<div class="run"><div class="stretch">${nodes.map((n, i) => `<button data-node="${n.id}"${n.ply === A.ply ? ' aria-current="step"' : ''}>${esc(i && n.ply % 2 === 0 ? n.san : numbered([n.san], n.ply - 1))}</button>`).join('')}</div>${label}</div>`
-      : `<button class="run" data-node="${id}"><span>${esc(numbered(nodes.map(n => n.san), start))}</span>${label}</button>`;
-    return `<li class="${state}${here ? ' here' : ''}"><div class="branch">${r.rows.length ? `<button class="twist" data-twist="${id}" aria-expanded="${open}" aria-label="branches after ${esc(last.san)}">${icon('right')}</button>` : '<span></span>'}${text}${r.rows.length && !open ? `<small>${many(r.leaves, 'line')}</small>` : ''}<i class="dot"${said ? ` role="img" aria-label="${said}" title="${said}"` : ''}></i></div>${r.rows.length && open ? `<ul>${r.rows.map(row).join('')}</ul>` : ''}</li>`;
-  }
-  return `<div class="legend"><span class="done"><i class="dot"></i>done</span><span class="sel"><i class="dot"></i>selected</span><label class="check"><input type="checkbox" data-every${every ? ' checked' : ''}>show everything</label></div><ul class="tree">${rows.map(row).join('')}</ul>`;
+export function open(st, tree, A) {
+  const chosen = new Set(sel(st).lines), first = st.side === 'w' ? 0 : 1, picked = n => n.lines.some(l => chosen.has(l));
+  const done = doneNodes(tree, st.side, l => prog.learned(l), (l, i) => prog.knows(l.cards[(i - first) / 2]));
+  const { rows, on } = treeRows(tree, n => n.lines.some(l => !l.small) || done.has(n) || picked(n), A.moves), { all, wide, high } = layout(rows), most = Math.max(...all.map(a => a.r.leaves));
+  nodeOf = new Map();
+  const X = a => PAD + a.x * COL, Y = a => PAD + a.y * ROW + ROW / 2, state = ({ r: { nodes, off } }) => off ? 'off' : nodes.every(n => done.has(n)) ? 'done' : nodes.some(picked) ? 'sel' : 'rest';
+  const thick = a => (2 + 9 * Math.sqrt((a.r.leaves || 1) / most)).toFixed(1);
+  const edges = all.flatMap(a => a.kids.map(k => ({ a, k }))).sort((p, q) => q.k.r.leaves - p.k.r.leaves).map(({ a, k }) => { const x = X(a) + COL * .4, x2 = X(k) + 8, m = (x + x2) / 2; return `<path class="${state(k)}" stroke-width="${thick(k)}" d="M${x} ${Y(a)}C${m} ${Y(a)} ${m} ${Y(k)} ${x2} ${Y(k)}"/>`; });
+  const nodes = all.map(a => {
+    const { nodes, off } = a.r, last = nodes.at(-1), id = String(nodes[0].id), end = !a.kids.length, name = off ? 'not in this study' : nodes.flatMap(n => n.ends).filter(l => !l.small || end).map(l => l.t).join(', ');
+    nodeOf.set(id, { node: nodes[0], last });
+    const here = nodes.some(n => n.ply === A.ply && (n.off || on.has(n))), s = state(a), said = { done: 'learned', sel: 'selected' }[s];
+    return `<button class="node ${s}" data-node="${id}" style="left:${X(a)}px;top:${Y(a)}px"${here ? ' aria-current="step"' : ''} title="${esc(numbered(nodes.map(n => n.san), nodes[0].ply - 1))}" aria-label="${esc([numbered([nodes[0].san], nodes[0].ply - 1), name, said].filter(Boolean).join(', '))}"><b>${esc(numbered([nodes[0].san], nodes[0].ply - 1))}</b>${end && name ? `<span>${esc(name)}</span>` : ''}</button>`;
+  });
+  const w = PAD * 2 + wide * COL + 170, h = PAD * 2 + high * ROW;
+  box.innerHTML = `<div class="sheet"><div class="title"><h2>${esc(st.t)}</h2><div class="legend"><span class="done"><i></i>learned</span><span class="sel"><i></i>selected</span><span class="rest"><i></i>not yet</span></div><button class="tool" data-close aria-label="close">${icon('close')}</button></div>
+  <div class="scroll" tabindex="-1"><div class="tree" style="width:${w}px;height:${h}px"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${edges.join('')}</svg>${nodes.join('')}</div></div></div>`;
+  box.showModal(); (box.querySelector('[aria-current]') || box.querySelector('.node'))?.scrollIntoView({ block: 'center', inline: 'center' });
 }

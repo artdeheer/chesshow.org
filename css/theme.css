@@ -10,7 +10,7 @@
   --font: 'Roboto Mono', ui-monospace, monospace;
   --font-title: 'Lexend Deca', sans-serif;
   --font-game: var(--font-title); /* minigames, always in capitals */
-  --space-game: .06em;             /* between those capitals */
+  --space-game: .06em;             /* between those capitals, and those of the menu and titles */
   --size: 16px;
   --size-small: 14px;
   --size-tiny: 12px;     /* board letters, marks */
@@ -26,6 +26,7 @@
   --radius-board: 4px;
   --edge: inset 0 -3px 0 #0004;  /* the darker bottom edge of buttons; none makes them flat */
   --shadow: 0 6px 24px #0008;    /* under the filter */
+  --shade: #0009;                /* over the page, behind a window */
   --shadow-mark: 0 1px 3px #0006;
   --gap: 24px;          /* between parts of a page */
   --gap-big: 20px;      /* between sections */
@@ -42,6 +43,12 @@
   --board-mark: #e2b714;     /* last move and selected square */
   --board-wrong: #ca4754;
   --board-hint: #0006;       /* dots on squares you can go to */
+  --board-tip: #5b8fd0;      /* the piece a hint points at */
+  /* arrows and circles you draw yourself: right mouse button, with shift, alt, or both */
+  --draw-green: #3f9142;
+  --draw-red: #c4403f;
+  --draw-blue: #3576b8;
+  --draw-yellow: #dd9f1f;
   --board-label: #2c2e31;
   --arrow: #b8860b;
   --arrow-engine: #5b8fd0;   /* the engine's moves, where nobody's games are known */

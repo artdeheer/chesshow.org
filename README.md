@@ -12,11 +12,11 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 
 ## What it does
 
-- **Studies:** every opening has an analysis board with an evaluation bar, and flashplay. Arrows show the most realistic moves, at most four, thicker for moves that are played more. The list beside the board has the same moves with their percentage and the line they lead into; a ✓ means one of your selected lines. You can play any other move too. Where neither the study nor Lichess knows a move, you get the engine's, in blue and labelled "engine". "Branches" shows the variations as a tree: what you did in flashplay, what's selected, or everything. In the list, the selected line stands beside the opening's name; fold an opening out to select another one. The first main line is selected until you change that; for well-known openings `data/first-lines.js` says which one comes first, chosen by hand. "Further options" is for more than one line, smaller lines, other sensible replies, or only the lines you get wrong. In game reviews, "what people play" shows how often each move is played around your rating.
-- **Flashplay:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. It practises only the selected lines, and with a single line the next position starts somewhere else in it.
+- **Studies:** only the London System shows for now; the others are archived in `data/studies.js`. A study is a board with a panel beside it. With the switch you go between analysis and flashcards, and the board stays where it is. Analysis has an evaluation bar, all lines with a tick for your flashcards and how much of each you know, the moves people play with their percentage, and a button that shows all branches as a tree.
+- **Flashcards:** the site plays the other side, you find the moves. An arrow with the right move only appears after a wrong move or when you ask for a hint. After the line Stockfish plays on until you go to the next position. It practises only the lines you ticked; without a choice that's the first one.
 - **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
-- **Under the board:** in flashplay and puzzles there are buttons for a hint, analyzing, taking back a move (in flashplay, after the line) and flipping the board; in a game review for stepping through the game and flipping. The names show when you point at them.
-- **Puzzles:** one puzzle at a time from Lichess, or from a small built-in set when Lichess can't be reached. The arrow only appears when you ask for a hint, and the analysis of a puzzle shows no moves until you ask for them.
+- **The board:** draw arrows and circles with the right mouse button (with shift, alt or both for other colours); a click removes them. The buttons under it show their names when you point at them, and on a phone as words.
+- **Puzzles:** from Lichess, near your own puzzle rating, or from a small built-in set without ratings when Lichess can't be reached. The first hint names the piece and the second shows the move. One hint counts as half a point, a mistake or two hints as none.
 - **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square. Crazy puzzles are positions that would never happen in a game, such as ten queens against a knight, with a forced mate in 1 to 5.
 
 Your progress and settings can be saved as a backup file and loaded again, under settings.
@@ -66,7 +66,7 @@ Afterwards you can delete the token on the same Lichess page. Run the script aga
 
 - **chess.com:** public data, username only, no login.
 - **Lichess games:** public, username only.
-- **Lichess puzzles:** public, one request per puzzle.
+- **Lichess puzzles:** public, asked ten at a time, with a difficulty that follows your puzzle rating.
 - **Lichess opening statistics:** asked for the position on the board of a study if `data/stats.json` doesn't have it, and in a review while "what people play" is open. The rating comes from your Lichess games or account, from your chess.com rating converted to Lichess, or from a number you set; you choose in the settings. If nothing is known it's 1500. Needs a login (OAuth with PKCE, no scopes, no client secret). It works on `localhost` and over https. The token is stored in the browser's local storage.
 
 ## Hosting

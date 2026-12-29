@@ -46,6 +46,9 @@ export class Progress {
   learned(l) { return !!this.s.done[l.done]; }
   finish(l, now) { this.s.done[l.done] ??= now; }
   dueLines(lines, now) { return lines.filter(l => this.learned(l) && l.cards.some(k => this.due(k, now))); }
+  // How much of these lines you know, from 0 to 1: the moves you got right the last time. A position they share counts once.
+  knows(k) { return (this.card(k)?.box || 0) > 0; }
+  share(lines) { const all = new Set(lines.flatMap(l => l.cards || [])); return all.size ? [...all].filter(k => this.knows(k)).length / all.size : 0; }
   // Lines with a move you got wrong and haven't made solid yet.
   isShaky(k) { const c = this.card(k); return !!c && c.miss > 0 && c.box < 3; }
   shaky(lines) { return lines.filter(l => l.cards.some(k => this.isShaky(k))); }
@@ -216,6 +219,12 @@ export function readPuzzle(game, uci) {
     return { moves, side, solution };
   } catch { return null; }
 }
+
+// Your puzzle rating after a puzzle, like Elo. score: 1 solved, .5 with one hint, 0 with a mistake or the whole move given away.
+// n: how many rated puzzles you did; the first ones count double, to get near your level sooner.
+export const ratePuzzle = (mine, theirs, score, n) => Math.max(400, Math.round(mine + (n < 15 ? 40 : 20) * (score - 1 / (1 + 10 ** ((theirs - mine) / 400)))));
+// What to ask Lichess for. Without a login its steps are about 300 points apart, around 1500.
+export const difficulty = rating => ['easiest', 'easier', 'normal', 'harder', 'hardest'][Math.max(0, Math.min(4, Math.round((rating - 1500) / 300) + 2))];
 
 /* ---------- which openings you play ---------- */
 // Recognizes openings by position, so another move order gives the same name. Making one takes about a second.

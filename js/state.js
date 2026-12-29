@@ -2,6 +2,7 @@
 import { Repertoire, Progress, analyse, openingStudy, openingBook, setSide, selection, slug, toLichess } from './core.js';
 import { openingNames } from './explore.js';
 import * as remote from './remote.js';
+import { SHOWN } from '../data/studies.js';
 
 export const { read, save } = remote.store;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,7 +21,7 @@ function checkedStudy(id, t, side, main, extra) {
 const londonStudy = checkedStudy(LONDON, 'London System', 'w', london, extra);
 export const rep = londonStudy.rep; // your games are compared with the London only
 export const studies = [londonStudy,
-  ...names.filter(f => !f.t.startsWith('London System')).map(f => ({ id: slug(f.t), t: f.t, f, n: f.v.length }))].sort((a, b) => b.n - a.n);
+  ...names.filter(f => !f.t.startsWith('London System')).map(f => ({ id: slug(f.t), t: f.t, f, n: f.v.length }))].sort((a, b) => b.n - a.n).filter(s => !SHOWN || SHOWN.includes(s.id));
 export const byId = Object.fromEntries(studies.map(s => [s.id, s]));
 
 export const cfg = { user: '', liUser: '', months: 3, ...read('settings') };
@@ -32,6 +33,7 @@ export const prog = new Progress(read('progress') || {});
 export const saveProg = () => save('progress', prog.s);
 export const mini = read('minigames') || {}; // what you reached in each minigame, by its id: the best streak, or the puzzles you solved
 export const saveMini = () => save('minigames', mini);
+export const puzzled = () => { const p = read('puzzleRating'); return { rating: p?.rating > 0 ? p.rating : myRating(), n: p?.n || 0 }; }; // your puzzle rating; before the first one, your Lichess rating
 
 // The names and moves of the lines are enough for the list. The positions take longer, so they wait until you open the study.
 export const withLines = s => s.lines ? s : Object.assign(s, openingStudy(s.f));

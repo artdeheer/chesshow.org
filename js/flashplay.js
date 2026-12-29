@@ -1,15 +1,15 @@
-// Flashplay: you find the moves, the site plays the other side.
+// Flashcards (called flashplay in the code): you find the moves, the site plays the other side.
 import { key, judge, pick, startAt } from './core.js';
 import * as engine from './engine.js';
 import { esc, sel, prog, saveProg } from './state.js';
-import { addPage, here, go, show, draw, at, board, arrowOf, toolbar, backButton } from './ui.js';
-import { openAnalysis, openLines } from './studies.js';
+import { addPage, here, go, show, draw, at, board, arrowOf, toolbar, keepSide } from './ui.js';
+import { head, openAnalysis, openLines } from './studies.js';
 
 // { st, line, moves, ply, book, ... }: book is true as long as the position is in the line,
 // wrong holds the half-moves you got wrong, free the ones you played after the line and can take back, wait is true while the other side is to move.
 let Q = null;
 export const reset = () => { clearTimeout(Q?.timer); Q = null; };
-export const start = id => { reset(); go('#play-' + id); };
+export const resumeOrStart = id => { if (Q && !Q.line) reset(); go('#play-' + id); }; // the card you were on, otherwise a new one
 const card = (san, fen, st = Q.st) => st.checked ? key(fen) : key(fen) + '|' + san;
 function deal(st) {
   engine.stop(); clearTimeout(Q?.timer);
@@ -81,21 +81,20 @@ function resume() { // after the analysis board, or when a card starts outside a
   if (mine) { if (!Q.book) think(); } else if (Q.book) later(bookReply, 400); else computer();
 }
 function playPanel() {
-  if (!Q.line) return `<p>No lines you get wrong right now.</p><button data-do="lines">choose lines</button>`;
+  const top = head(Q.st, 'play'); if (!Q.line) return `${top}<p>No lines you get wrong right now.</p><button data-do="lines">choose lines</button>`;
   const mine = !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
   const text = Q.said || Q.note || (Q.over ? 'End of this position.' : mine ? 'Your move.' : '');
-  return `<div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
+  return `${top}<p class="soft" id="card">${esc(Q.line.t)}</p><div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
   <p class="say ${Q.said ? 'err' : Q.note ? '' : 'soft'}" aria-live="polite">${esc(text)}</p>`;
 }
 function tools() {
   const mine = Q.line && !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
-  return toolbar({ hint: mine ? '' : Q.over || !Q.line ? 'off' : 'wait', analyze: Q.line ? '' : 'off', takeback: !Q.free?.length ? 'off' : Q.wait ? 'wait' : '' }, 'next');
+  return toolbar({ hint: mine ? '' : Q.over || !Q.line ? 'off' : 'wait', takeback: !Q.free?.length ? 'off' : Q.wait ? 'wait' : '' }, 'next');
 }
 
 addPage('play', {
   tab: 'studies', path: true, quietSteps: true, cur: () => Q, side: st => st.side,
   open(st) { if (Q?.st.id !== st.id) { deal(st); return true; } },
-  top: st => `<div class="crumbs">${backButton(esc(st.t), 'data-do="lines"')}<span class="soft">${Q.line ? esc(Q.line.t) : ''}</span></div>`,
   under: tools, panel: playPanel, move: answer,
   mine: (g, live) => live && !Q.wait && !Q.over && !!Q.line && g.turn() === Q.st.side,
   arrows(g, live) {
@@ -111,8 +110,8 @@ addPage('play', {
   },
   do: {
     next() { deal(Q.st); },
-    analyze() { if (Q?.line) openAnalysis(Q.st.id, Q.moves, Q.ply, '#play-' + Q.st.id); },
-    lines() { openLines(Q.st.id); },
+    play() {}, analyze() { if (Q?.line) openAnalysis(Q.st.id, Q.moves, Q.ply); else this.lines(); },
+    lines() { keepSide(); openLines(Q.st.id); },
     hint() {
       if (!Q?.line || Q.wait || Q.over || at(Q, Q.moves.length).turn() !== Q.st.side) return; Q.ply = Q.moves.length;
       if (Q.book) { const k = card(Q.line.m[Q.ply], at(Q).fen()); if (!Q.tries) { prog.answer(k, false, Date.now()); saveProg(); } Q.tries = Math.max(1, Q.tries); Q.wrong.add(Q.ply); }

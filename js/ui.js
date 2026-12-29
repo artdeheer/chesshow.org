@@ -8,6 +8,7 @@
 //   open(st)       runs before drawing; return true to stop, when it goes elsewhere
 //   top(st), above(st), under(st), panel(st)    HTML at the top, right above, under and next to the board
 //   badge()        a mark on a square: { sq, cls, html }
+//   tip(g, live)   a square to point at
 //   after(st)      runs when the HTML is in place
 //   move(m)        a move was made on the board
 //   mine(g), arrows(g, fen, live)    may you move, and which arrows to show
@@ -15,6 +16,7 @@
 //   do: { name() }                   buttons with data-do="name"
 //   click(data, st), input(el), change(el, st), submit(el), key(event)
 import { Board } from './board.js';
+import { PIECES } from './pieces.js';
 import { Chess, winPct, evalText } from './core.js';
 import { esc, byId, study, cfg, saveCfg } from './state.js';
 
@@ -50,7 +52,7 @@ setSize(cfg.board);
 export function draw() {
   const p = page(), c = p.cur?.(); if (!c) return;
   const g = at(c), h = g.history({ verbose: true }), live = c.ply === c.moves.length;
-  board.set(g, { last: h.at(-1), movable: p.mine ? p.mine(g, live) : true, arrows: p.arrows?.(g, live) || [], badge: p.badge?.() });
+  board.set(g, { last: h.at(-1), movable: p.mine ? p.mine(g, live) : true, arrows: p.arrows?.(g, live) || [], badge: p.badge?.(), tip: p.tip?.(g, live) });
 }
 export function step(p) {
   const c = page().cur?.(); if (!c) return;
@@ -78,6 +80,8 @@ const ICONS = {
   dark: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/>',
   save: '<path d="M12 3.5V15M7.5 10.5L12 15l4.5-4.5M4.5 20.5h15"/>', load: '<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M4.5 20.5h15"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  flame: '<path d="M12 2.5c.6 3.6 5.8 6 5.8 11.6a5.8 5.8 0 0 1-11.6 0c0-2.4 1.1-4 2.4-5.3.2 1.6.8 2.5 1.8 3C10 8.5 10.4 5 12 2.500z"/>', trophy: '<path d="M7.5 4h9v5.500a4.5 4.5 0 0 1-9 0zM7.5 5.500H4c0 3.200 1.300 5 3.900 5.200M16.5 5.500H20c0 3.200-1.300 5-3.900 5.200M12 14v3.500M8 20.500h8M9.5 20.500c0-1.800 1-3 2.5-3s2.5 1.200 2.5 3"/>',
+  tree: '<path d="M3 12h5M8 12c4 0 3-7 8-7M8 12h8M8 12c4 0 3 7 8 7"/><circle cx="18.5" cy="5" r="2"/><circle cx="18.5" cy="12" r="2"/><circle cx="18.5" cy="19" r="2"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', on: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>', off: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>', filter: '<path d="M4 7h16M7 12h10M10 17h4"/>', chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>',
   bullet: '<path d="M4 9h9c4 0 7 1.5 7 3s-3 3-7 3H4zM8 9v6"/>', blitz: '<path d="M13 3L6 13h5l-1 8 8-11h-6z"/>', rapid: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M10 3h4"/>', daily: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',
@@ -89,16 +93,23 @@ export const iconButton = (n, act, label, on, words) => `<button class="tool${wo
 const TOOLS = { hint: ['hint', 'hint', 'h'], analyze: ['analyze', 'analyze', 'a'], takeback: ['take back', 'take back'], flip: ['flip board', 'flip'] };
 const tool = (ic, label, attrs, word = '') => `<button class="press" aria-label="${label}" ${attrs}>${icon(ic)}${word && `<small>${word}</small>`}</button>`;
 // tools: { name: state }, where 'off' dims a button and 'wait' only ignores it for a moment, so that it doesn't flicker.
-// Buttons never disappear, so the others keep their place. Flipping is always there, and go is the text of the yellow button.
+// Flipping is always there, and go is the text of the yellow button; without it there's no such button.
 export const toolbar = (tools, go) => `<div class="toolbar">${Object.entries({ ...tools, flip: '' }).map(([n, state]) => {
   const [label, word, key] = TOOLS[n]; // not the disabled attribute: that would lose the keyboard's place
   return tool(n, label, `data-do="${n}"${key ? ` aria-keyshortcuts="${key}"` : ''}${state ? ` aria-disabled="true" data-state="${state}"` : ''}`, word);
-}).join('')}<button class="go" data-do="next" title="enter">${go}${icon('next')}</button></div>`;
+}).join('')}${go ? `<button class="go" data-do="next" title="enter">${go}${icon('next')}</button>` : ''}</div>`;
 export const stepBar = () => `<div class="toolbar steps">${[['first', 'first move', -999], ['left', 'previous move', -1], ['right', 'next move', 1], ['last', 'last move', 999]].map(([i, t, n]) => tool(i, t, `data-step="${n}"`)).join('')}${tool('flip', 'flip board', 'data-do="flip"')}</div>`;
 export const backButton = (text, attrs) => `<button class="press back" ${attrs}>${icon('left')}<span>${text}</span></button>`;
 
 // A small i with an explanation, for the mouse, the keyboard and a tap.
 export const info = (label, text) => `<span class="info"><button type="button" aria-label="${label}" aria-describedby="tip">${icon('info')}</button><span id="tip" role="tooltip">${text}</span></span>`;
+
+// A small picture of a position.
+export const miniBoard = (chess, flipped) => `<span class="mini" aria-hidden="true">${chess.board().flat().filter(Boolean).map(p => { const x = 'abcdefgh'.indexOf(p.square[0]), y = 8 - p.square[1];
+  return `<svg viewBox="0 0 45 45" style="left:${(flipped ? 7 - x : x) * 12.5}%;top:${(flipped ? 7 - y : y) * 12.5}%">${PIECES[p.color + p.type]}</svg>`; }).join('')}</span>`;
+// How much you've learned of something, n from 0 to 1.
+export const bar = n => `<span class="bar" role="img" aria-label="${Math.round(n * 100)}% learned" title="${Math.round(n * 100)}% learned"><i style="width:${n * 100}%"></i></span>`;
+export const CHECK = '<svg viewBox="0 0 24 24"><path d="M6.5 12.500l3.800 3.800 7.200-8"/></svg>'; // on the board when something is solved
 
 /* ---------- messages ---------- */
 let message = '';
@@ -111,7 +122,7 @@ const attr = x => 'data-' + x.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 // How to find the button that has the focus again after drawing it anew.
 export function focused() {
   const f = document.activeElement; if (!f?.closest?.('main')) return null;
-  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy', 'san', 'node', 'twist', 'view', 'every'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
+  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy', 'san', 'node', 'view', 'sound'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
 }
 export function show() {
   const { name, id } = here(), p = pages[name], h = location.hash, st = id && study(id);
@@ -121,10 +132,10 @@ export function show() {
   if (shown !== h) { const s = p.side?.(st); if (s && !keep) board.orient(s === 'b'); keep = false; } // first, because the names beside the board depend on it
   // Redrawing replaces the buttons, so give the focus back to the same one.
   const same = focused();
-  const scrolled = ['#panel', '.whole'].map(x => $(x)?.scrollTop || 0);
+  const scrolled = ['#panel', '.whole', '#view'].map(x => $(x)?.scrollTop || 0);
   $('#top').innerHTML = p.top?.(st) || ''; $('#above').innerHTML = p.above?.(st) || ''; $('#under').innerHTML = p.under?.(st) || ''; $('#panel').innerHTML = p.panel(st);
-  if (shown === h) ['#panel', '.whole'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });
-  if (same && shown === h) $('main ' + same)?.focus({ preventScroll: true });
-  if (shown !== h) { scrollTo(0, 0); shown = h; }
+  if (shown === h) ['#panel', '.whole', '#view'].forEach((x, i) => { const e = $(x); if (e) e.scrollTop = scrolled[i]; });
+  if (same && (shown === h || $('.modes ' + same))) $('main ' + same)?.focus({ preventScroll: true });
+  if (shown !== h) { scrollTo(0, 0); shown = h; board.wipe(); }
   draw(); p.after?.(st);
 }

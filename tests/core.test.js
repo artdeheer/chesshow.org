@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, key, Chess, DAY } from '../js/core.js';
-import { doneNodes, fromFile, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
+import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, ratePuzzle, difficulty, key, Chess, DAY } from '../js/core.js';
+import { doneNodes, fromFile, layout, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
 import { FIRST_LINES } from '../data/first-lines.js';
 import { randomLayout, askSquare, PIECE_COUNT } from '../js/blind.js';
 import { parsePgn, fromPgn, chessCom, lichess, puzzle } from '../js/remote.js';
@@ -153,12 +153,24 @@ test('puzzles: the built-in ones are legal, and answers from Lichess are checked
   globalThis.fetch = async u => { asked.push(u); if (!answer) throw new Error('offline'); return answer; };
   const ok = x => ({ ok: true, status: 200, json: async () => x });
   try {
-    answer = ok({ game: { id: 'g', pgn: 'e4 e5 Qh5 Nc6 Bc4 Nf6' }, puzzle: { id: 'abc', rating: 900, plays: 1, solution: ['h5f7'], themes: ['mate'], initialPly: 5 } });
-    assert.deepEqual((await puzzle()).solution, ['Qxf7#']);
-    answer = ok({ game: { pgn: 'e4 e5' }, puzzle: { id: 'abc', solution: ['h5f7'] } }); assert.equal(await puzzle(), null);
-    answer = ok({ something: 'else' }); assert.equal(await puzzle(), null); answer = null; assert.equal(await puzzle(), null);
-    answer = { ok: false, status: 429 }; assert.equal(await puzzle(), null); const n = asked.length; await puzzle(); assert.equal(asked.length, n); // waits a minute
+    const one = (id, rating, pgn = 'e4 e5 Qh5 Nc6 Bc4 Nf6', solution = ['h5f7']) => ({ game: { id: 'g', pgn }, puzzle: { id, rating, plays: 1, solution, themes: ['mate'], initialPly: 5 } });
+    answer = ok({ puzzles: [one('a', 900), one('b', 1250), one('bad', 1200, 'e4 e5'), one('c', 1600)] });
+    const got = await puzzle(1200); assert.deepEqual(got.solution, ['Qxf7#']); assert.equal(got.id, 'b'); assert.match(asked[0], /difficulty=easier/); // the nearest one first
+    answer = ok({ something: 'else' }); assert.equal((await puzzle(1200)).id, 'a'); answer = ok({ puzzles: [one('b', 1250)] }); assert.equal((await puzzle(1200)).id, 'c'); assert.equal(await puzzle(1200), null); // none twice
+    answer = null; assert.equal(await puzzle(1500), null);
+    answer = { ok: false, status: 429 }; assert.equal(await puzzle(1500), null); const n = asked.length; await puzzle(1500); assert.equal(asked.length, n); // waits a minute
   } finally { globalThis.fetch = real; }
+});
+
+test('puzzles: your rating, and how hard they should be', () => {
+  assert.equal(ratePuzzle(1500, 1500, 1, 0), 1520); assert.equal(ratePuzzle(1500, 1500, 1, 20), 1510); assert.equal(ratePuzzle(1500, 1500, .5, 0), 1500); assert.equal(ratePuzzle(1500, 1500, 0, 20), 1490);
+  assert.ok(ratePuzzle(1500, 1900, 1, 20) > 1515); assert.equal(ratePuzzle(1500, 1000, 1, 20), 1501); assert.equal(ratePuzzle(400, 400, 0, 0), 400);
+  assert.deepEqual([600, 1200, 1500, 1640, 1700, 2600].map(difficulty), ['easiest', 'easier', 'normal', 'normal', 'harder', 'hardest']);
+});
+test('how much you know: the moves you got right the last time, shared positions once', () => {
+  const p = new Progress(), l = rep.byId.setup; assert.equal(p.share([l]), 0); assert.equal(p.share([]), 0);
+  l.cards.forEach(k => p.answer(k, true, 0)); assert.equal(p.share([l]), 1); assert.equal(p.share([l, l]), 1); const all = p.share(rep.lines); assert.ok(all > 0 && all < .1);
+  p.answer(l.cards[0], false, 1); assert.equal(p.share([l]), 1 - 1 / l.cards.length);
 });
 
 /* the analysis board of a study */
@@ -192,6 +204,8 @@ test('the tree merges the lines, keeps what you did apart and shows where you ar
   const mine = treeRows(tree, x => x.lines.includes(setup)); assert.equal(mine.rows.length, 1); assert.equal(mine.rows[0].nodes.length, setup.m.length); // one row without branches
   const off = treeRows(tree, x => x.lines.includes(setup), ['d4', 'd5', 'h4', 'h5']); assert.equal(off.rows[0].rows.length, 2); assert.deepEqual(off.rows[0].rows[1].nodes.map(x => x.san), ['h4', 'h5']); assert.ok(off.rows[0].rows[1].off);
   const all = treeRows(tree, () => true); assert.equal(all.rows[0].nodes.length, 1); assert.ok(all.rows[0].leaves > 500);
+  const { rows } = treeRows(tree, x => x.lines.some(l => !l.small)), map = layout(rows), root = map.all.at(-1), ends = map.all.filter(a => !a.kids.length); // the window with the branches
+  assert.equal(ends.length, 27); assert.equal(map.high, 27); assert.equal(new Set(ends.map(a => a.y)).size, 27); assert.equal(root.x, 0); assert.ok(root.y > 0 && root.y < 26); assert.ok(map.all.every(a => a.kids.every(k => k.x === a.x + 1)));
 });
 test('crazy puzzles: every position loads, and the solution is a forced mate in exactly n', () => {
   const all = load('crazy.json'), ids = new Set(all.map(p => p.id)); assert.ok(all.length >= 40); assert.equal(ids.size, all.length); assert.equal(new Set(all.map(p => p.t)).size, all.length);

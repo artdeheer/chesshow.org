@@ -1,14 +1,14 @@
 # Chesshow
 
-Static chess site: studies, flashplay (practise lines), and Stockfish review of your own games. Plain HTML, CSS and JavaScript modules, no framework and no build step. Read `README.md` for how to run it and how to change the lines.
+Static chess site: studies, flashcards (practise lines, `flashplay` in the code), and Stockfish review of your own games. Plain HTML, CSS and JavaScript modules, no framework and no build step. Read `README.md` for how to run it and how to change the lines.
 
 ## Rules
 
 - **Simplistic.** Every screen shows as little as possible. Before adding a button or text, see if something can go instead. Extra options belong behind a `<details>`.
 - **The look.** The colours are Monkeytype's dark grey and yellow, the fonts are Roboto Mono and Lexend Deca, and the shapes are like chess.com's: a panel card beside the board, chunky buttons, marks on the board. The top bar has no background: only the logo and plain links. No chess.com logo, artwork or name in the design. Colours, fonts, sizes and corners live only in `css/theme.css`. Never put a colour or font in `css/style.css`, in HTML or in JavaScript; use the names from `theme.css`, and add a name there if one is missing.
-- **Words.** Openings are called *studies*, practising is *flashplay*. Interface text is short and lowercase, but the name is written "Chesshow", and the minigames are in capitals in their own font (CSS does that, write the text in lowercase; put chess moves in `class="san"`); explanations are normal sentences.
+- **Words.** Openings are called *studies*, practising is *flashcards* (still `flashplay` and `#play-` in the code). Interface text is short and lowercase, but the name is written "Chesshow", and the menu, titles, switches and minigames are in capitals in their own font (CSS does that, write the text in lowercase; put chess moves in `class="san"`); explanations are normal sentences.
 - **Checked moves only.** London moves are checked with Stockfish. Never add a White move the build tool warns about without a note that says why.
-- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `puzzles`, `minigames`) without converting what's stored.
+- **Saved progress must survive.** Don't rename line ids or `localStorage` keys (`progress`, `settings`, `games`, `reviews`, `lichess`, `puzzles`, `puzzleRating`, `minigames`) without converting what's stored.
 - **No server and no tracking.** The browser talks directly to chess.com and Lichess.
 
 ## Logo and favicon
@@ -56,16 +56,20 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - `core.js`: logic without any page code (lines, spaced repetition, game review). Tested in Node.
 - `state.js`: loaded data, settings and progress.
 - Which lines flashplay practises is saved in `settings.sel[study id]` as `{ lines: [ids], any, weak }`; nothing saved means only the first main line, and there's always at least one. Read it with `sel(st)` and change it with `choose(st, {...})`, never directly. `selection()` in `core.js` also reads the older `{ off, on }` form, which can still come from old visitors and backup files; keep that working.
-- The list of studies and the page of one study share their ticks and options (`options()` and `changed()` in `studies.js`). In the list, a study's lines are drawn only when it's folded out, and a change redraws only that study.
+- `data/studies.js`: which studies show. Only the London for now; the others are archived there, add an id to bring one back.
+- Analysis (`#study-`) and flashcards (`#play-`) are two halves of one page: `head()` in `studies.js` is the shared top of the panel with the switch. The board must stay in exactly the same place; the browser test checks that.
+- How much is learned: `prog.share(lines)`, the share of moves you got right the last time.
 - `ui.js`: board, address bar and drawing. The comment at the top lists what a page can do.
 - Buttons: an icon with a name under the board goes through `toolbar()` (flashplay, puzzles) or `stepBar()` (review), going back through `backButton()`, all in `ui.js`. A toolbar button that can't be used is dimmed with a state, never left out, so nothing moves; its action has to check that too. Text above the board gets a fixed height, for the same reason.
 - `data/first-lines.js`: which main line comes first in well-known openings. Only names of main lines from `openings.json`; nothing there was checked with an engine.
 - Each page registers itself with `addPage(name, {...})`. `app.js` passes clicks and keys to the page you're on: `data-do="x"` calls `do.x()`, other `data-*` buttons go to `click()`.
 - Text from games, PGNs or Lichess goes through `esc()` before it becomes HTML.
 - `people.js`: "what people play", the Lichess statistics in the review. It asks nothing while it's closed.
-- The page of a study: `explore.js` has the logic without page code (which moves to show, line and opening names by position, the tree), `branches.js` draws the tree, and `studies.js` the moves and arrows. `look()` works out what's known about the position; `refresh()` updates only the list and the arrows when statistics or engine moves come in, so a piece you picked up stays picked up.
+- The page of a study: `explore.js` has the logic without page code (which moves to show, line and opening names by position, the tree and its layout), `branches.js` draws the tree in a window over the page (`<dialog>`), and `studies.js` the moves and arrows. `look()` works out what's known about the position; `refresh()` updates only the list and the arrows when statistics or engine moves come in, so a piece you picked up stays picked up.
 - `stats.js`: how often moves are played, from `data/stats.json`, otherwise live from Lichess with a login. Never show a percentage that doesn't come from there. `data/extra.json` says whether `stats.json` exists, because asking for a missing file gives an error in the console. `tools/fetch_stats.py` writes both; never make up a `stats.json`.
-- The analysis of a puzzle shows no arrows, moves or best line until you ask (`secret()` in `studies.js`).
+- `puzzles.js`: your puzzle rating is `puzzleRating` (`ratePuzzle()` in `core.js`) and picks the difficulty at Lichess. Analyze and next only come when a puzzle is solved. The first hint shows the piece, the second one the move.
+- `board.js`: drawing with the right mouse button is in the board itself, on every page. Class names on squares are `goal`, `take`, `tip`, `sel`, `lm`, `bad`; don't use those for anything else.
+- `sound.js`: sounds are made in the browser, no files; off when `cfg.quiet`.
 - `minigames.js`: the list of minigames and their pages. `blind.js` makes the random boards for blind guessing, without page code; the number of pieces and seconds are at its top.
 - `crazy.js`: the minigame crazy puzzles. `data/crazy.json` comes from `tools/build_crazy.py`, which verifies every mate by exhaustive search; don't edit the positions or solutions by hand (titles are fine, but put them in the script too). The page trusts that until the last move only one move keeps the mate in time.
 - `engine.js` runs one Stockfish search at a time. A new search cancels the old one, which then returns `null`.

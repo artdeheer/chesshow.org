@@ -2,7 +2,8 @@
 // Every puzzle has one solution: until the last move only one move keeps the mate in time, and at the end any mate is right.
 import { PIECES } from './pieces.js';
 import { esc, mini, saveMini } from './state.js';
-import { addPage, here, show, at, board, toolbar, backButton } from './ui.js';
+import { addPage, here, show, at, board, toolbar, backButton, CHECK } from './ui.js';
+import { play } from './sound.js';
 
 let all = null, failed = false;
 let P = null; // the puzzle: { id, t, fen, n, m, side, moves, ply, said, hint, pick, wait, done }: m has the solution as e2e4, pick is a pawn move that still needs a piece
@@ -27,6 +28,7 @@ async function next() {
 const want = () => P.m[P.moves.length];
 const uci = m => m.from + m.to + (m.promotion || '');
 const push = san => { P.moves.push(san); P.ply = P.moves.length; };
+const hinted = () => P?.hint?.ply === P?.moves.length ? P?.hint?.n || 0 : 0;
 const mine = live => !!P && live && !P.done && !P.wait;
 
 function answer(m) {
@@ -35,6 +37,7 @@ function answer(m) {
   P.said = ''; push(m.san);
   if (m.san.endsWith('#')) {
     const s = saved(); P.done = true; mini.crazy = { total: s.total + 1, done: [...new Set([...s.done, P.id])] }; saveMini();
+    play('solved'); board.celebrate(m.to);
   } else {
     const p = P; p.wait = true;
     setTimeout(() => { p.wait = false; if (P === p) { push(at(p).move(want()).san); redraw(); } }, 500);
@@ -51,15 +54,17 @@ function words() {
 addPage('minigame-crazy', {
   tab: 'minigames', quietSteps: true, cur: () => P, side: () => P?.side || 'w',
   mine: (g, live) => mine(live),
-  arrows: (g, live) => !mine(live) ? [] : P.pick ? [P.pick] : P.hint === P.ply ? [{ from: want().slice(0, 2), to: want().slice(2, 4) }] : [], // only after a hint
+  arrows: (g, live) => !mine(live) ? [] : P.pick ? [P.pick] : hinted() === 2 ? [{ from: want().slice(0, 2), to: want().slice(2, 4) }] : [], // only after a second hint
+  tip: (g, live) => mine(live) && !P.pick && hinted() === 1 ? want().slice(0, 2) : null, // the first one shows the piece
+  badge: () => P?.done && P.ply === P.moves.length ? { sq: at(P).history({ verbose: true }).at(-1).to, cls: 'sign best solved', html: CHECK } : null,
   move(m) { if (m.promotion) { P.pick = { from: m.from, to: m.to }; P.said = ''; show(); } else answer(m); }, // the board always takes a queen, here you choose
   enter() { if (!P) next(); },
   after() { if (!P) clear(); },
   top: () => `<div class="crumbs">${backButton('minigames', 'data-go="#minigames"')}<span class="soft">${saved().total} solved</span></div>`,
   above: () => `<p><b>${esc(P?.t) || '&nbsp;'}</b></p><p class="say ${P?.done ? 'good' : P?.said ? 'err' : 'soft'}" aria-live="polite">${words()}</p>`, // two lines, always, so that the board stays where it is
-  under: () => P?.pick ? choice() : toolbar({ hint: !P || P.done ? 'off' : P.wait ? 'wait' : '' }, 'next puzzle'),
+  under: () => P?.pick ? choice() : toolbar({ hint: !P || P.done || hinted() === 2 ? 'off' : P.wait ? 'wait' : '' }, 'next puzzle'),
   panel: () => '',
   click(d) { if (d.promo && P?.pick) answer(at(P).move({ ...P.pick, promotion: d.promo })); },
   key(e) { if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) next(); else if (e.key === 'h') this.do.hint(); },
-  do: { next, hint() { if (!mine(true)) return; P.pick = null; P.said = ''; P.hint = P.ply = P.moves.length; show(); } },
+  do: { next, hint() { if (!mine(true)) return; P.pick = null; P.said = ''; P.ply = P.moves.length; P.hint = { ply: P.ply, n: Math.min(2, hinted() + 1) }; show(); } },
 });
