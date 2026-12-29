@@ -51,6 +51,15 @@
   --draw-yellow: #dd9f1f;
   --board-label: #2c2e31;
   --arrow: #b8860b;
+  /* the lines you colour in the analysis, in the list and as arrows */
+  --line-0: #e2a800;
+  --line-1: #3f8fe0;
+  --line-2: #e0513f;
+  --line-3: #35a35a;
+  --line-4: #9b6be0;
+  --line-5: #f08a24;
+  --line-6: #1fb0a8;
+  --line-7: #e066ad;
   --arrow-engine: #5b8fd0;   /* the engine's moves, where nobody's games are known */
 
   /* evaluation bar, graph and win/draw/loss bars */

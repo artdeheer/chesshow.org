@@ -2,10 +2,10 @@ import { PIECES } from './pieces.js';
 
 const FILES = 'abcdefgh';
 
-const line = (from, to, w) => { // an arrow between two squares as SVG, w: thickness
+const line = (from, to, w, side = 0) => { // an arrow between two squares as SVG, w: thickness, side: how far beside the middle
   const [x1, y1] = from.map(v => v + .5), [x2, y2] = to.map(v => v + .5), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
-  const bx = x2 - ux * .42, by = y2 - uy * .42, h = w / 2 + .185;
-  return `<line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width="${w}"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * h} ${by + ux * h}L${bx + uy * h} ${by - ux * h}Z"/>`;
+  const bx = x2 - ux * .42, by = y2 - uy * .42, h = w / 2 + (side ? .1 : .185);
+  return `<g transform="translate(${-uy * side} ${ux * side})"><line x1="${x1 + ux * .25}" y1="${y1 + uy * .25}" x2="${bx}" y2="${by}" stroke-width="${w}"/><path d="M${x2 - ux * .04} ${y2 - uy * .04}L${bx - uy * h} ${by + ux * h}L${bx + uy * h} ${by - ux * h}Z"/></g>`;
 };
 const pen = e => e.shiftKey ? e.altKey ? 'yellow' : 'red' : e.altKey ? 'blue' : 'green'; // the same keys as on Lichess
 
@@ -82,7 +82,7 @@ export class Board {
     }
     const b = this.badge; this.bdEl.hidden = !b;
     if (b) { const [x, y] = this.xy(b.sq); this.bdEl.className = b.cls; this.bdEl.innerHTML = b.html; this.bdEl.style.left = Math.min(x + 1, 7.8) * 12.5 + '%'; this.bdEl.style.top = Math.max(y, .2) * 12.5 + '%'; }
-    this.arEl.innerHTML = this.arrows.map(a => `<g class="${a.cls || ''}"${a.san ? ` data-arrow="${a.san}"` : ''} opacity="${a.o ?? 1}">${line(this.xy(a.from), this.xy(a.to), a.w ?? .17)}</g>`).join(''); // w: thickness, o: opacity
+    this.arEl.innerHTML = this.arrows.map(a => `<g class="${a.cls || ''}"${a.san ? ` data-arrow="${a.san}"` : ''} opacity="${a.o ?? 1}">${line(this.xy(a.from), this.xy(a.to), a.w ?? .17, a.side)}</g>`).join(''); // w: thickness, o: opacity
     this.sketch();
   }
   sketch() {

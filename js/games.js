@@ -8,7 +8,7 @@ import { openAnalysis } from './studies.js';
 import { peopleOpen, peopleButton, peopleBox, togglePeople, loadPeople } from './people.js';
 
 /* ---------- list ---------- */
-let shownGames = 12, shownOpenings = 12, side = '', by = 'n', sure = false;
+let shownGames = 12, shownOpenings = 12, side = '', by = 'n', sure = false, importing = false; // importing: the form is folded out above your games
 let findGame = null, findOpening = null, filterOpen = false; // null: that search field is closed
 const RESULTS = { 1: ['won', '+'], 0: ['lost', '−'], .5: ['draw', '='] };
 const resultOf = g => RESULTS[g.score]?.[0] || 'unfinished';
@@ -34,22 +34,23 @@ function openingRows() {
 const pick = (label, name, now, options) => `<div class="pick" role="group" aria-label="${label}">${options.map(([v, t]) => `<button data-${name}="${v}" aria-pressed="${now === v}">${t}</button>`).join('')}</div>`;
 function gamesView() {
   const n = db.games.length;
-  if (!n) return `<h2>games</h2>${messageLine('err')}<p class="soft">Import your games to analyze them here.</p><button class="go fit" data-go="#import">import games</button>`;
-  return `${messageLine('err')}<div id="games" class="card"><div class="head"><h2>games</h2>${iconButton('search', 'findGame', 'search games', findGame != null)}</div>${searchField('fg', findGame, 'opponent, opening or result')}<div id="gl">${gameRows()}</div></div>
+  if (!n) return `<h2>games</h2>${messageLine('err')}<p class="soft">Fill in your name on chess.com, Lichess or both. You don't have to log in.</p>${importForm()}`;
+  return `${messageLine('err')}${importing ? `<div class="card" id="importCard">${importForm()}</div>` : ''}<div id="games" class="card"><div class="head"><h2>games</h2><button class="press" data-do="import" aria-expanded="${importing}">${icon('load')}import</button>${iconButton('search', 'findGame', 'search games', findGame != null)}</div>${searchField('fg', findGame, 'opponent, opening or result')}<div id="gl">${gameRows()}</div></div>
   <div id="openings"><div class="head"><h3>openings you played</h3>${iconButton('search', 'findOpening', 'search openings', findOpening != null)}<div class="menu">${iconButton('filter', 'filter', 'filter and sort', filterOpen)}${filterOpen ? `<div class="pop">${pick('your colour', 'colour', side, [['', 'both colours'], ['w', 'white'], ['b', 'black']])}${pick('order', 'by', by, [['n', 'most played'], ['win', 'win %']])}</div>` : ''}</div></div>${searchField('fo', findOpening, 'search openings')}<div id="ol">${openingRows()}</div></div>`;
 }
 // A click anywhere else closes the filter.
 addEventListener('click', e => { if (filterOpen && !e.target.closest('.menu')) { filterOpen = false; if (here().name === 'games' && e.target.isConnected && !e.target.closest('button,a,input')) show(); } });
 
 /* ---------- import ---------- */
-function importView() {
+let openImport = false;
+function importForm() {
   const a = remote.auth(), n = db.games.length;
-  return `<h2>import games</h2>${messageLine('err')}
-  <form id="imp"><div class="two"><label>chess.com username<input id="u1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.user)}"></label><label>lichess username<input id="u2" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.liUser)}"></label></div>
-    <label>period<select id="mo">${[[1, 'last month'], [3, 'last 3 months'], [6, 'last 6 months'], [12, 'last 12 months']].map(([v, t]) => `<option value="${v}"${v === cfg.months ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-    <div class="row"><button class="go" id="run">import games</button>${a ? `<button type="button" class="bare" data-do="logout">log out ${esc(a.name)}</button>` : '<button type="button" class="bare" data-do="login">log in with lichess</button>'}</div></form>
-  <details id="paste"><summary>paste a PGN</summary><label>one or more games<textarea id="pgn" rows="6"></textarea></label><label>your name in those games<input id="pu" value="${esc(cfg.user)}"></label><button data-do="pgn">add</button></details>
-  ${!n ? '' : sure ? `<div class="stack"><p class="err" role="alert">This removes ${n === 1 ? 'your game and its review' : `all ${n} games and their reviews`} from this browser. You can't undo it.</p><div class="row"><button class="bare err" data-do="forget">yes, remove them</button><button class="bare" data-do="keep">keep them</button></div></div>` : '<button class="bare err fit" data-do="forget">remove all games</button>'}`;
+  return `<form id="imp"><div class="two"><label>chess.com username<input id="u1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.user)}"></label><label>lichess username<input id="u2" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg.liUser)}"></label></div>
+    <button class="go fit" id="run">import games</button>
+    <details id="importMore"${openImport || sure ? ' open' : ''}><summary>more</summary><label>period<select id="mo">${[[1, 'last month'], [3, 'last 3 months'], [6, 'last 6 months'], [12, 'last 12 months']].map(([v, t]) => `<option value="${v}"${v === cfg.months ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${a ? `<button type="button" class="bare" data-do="logout">log out ${esc(a.name)}</button>` : '<button type="button" class="bare" data-do="login">log in with lichess</button>'}
+  <details id="paste"><summary>paste a PGN</summary><label>one or more games<textarea id="pgn" rows="6"></textarea></label><label>your name in those games<input id="pu" value="${esc(cfg.user)}"></label><button type="button" data-do="pgn">add</button></details>
+  ${!n ? '' : sure ? `<div class="stack"><p class="err" role="alert">This removes ${n === 1 ? 'your game and its review' : `all ${n} games and their reviews`} from this browser. You can't undo it.</p><div class="row"><button type="button" class="bare err" data-do="forget">yes, remove them</button><button type="button" class="bare" data-do="keep">keep them</button></div></div>` : '<button type="button" class="bare err fit" data-do="forget">remove all games</button>'}</details></form>`;
 }
 // Games are saved with the name of their opening, so this only takes time once.
 function nameOpenings(list) { const todo = list.filter(g => g.op == null); todo.forEach(g => { g.op = opening(g.moves).name; }); return todo.length; }
@@ -120,7 +121,7 @@ function graph() {
 }
 new ResizeObserver(() => { if (here().name === 'review') graph(); }).observe($('#panel'));
 
-function add(list) { nameOpenings(list); const by = new Map(db.games.map(g => [g.id, g])); list.forEach(g => by.set(g.id, g)); setGames([...by.values()].sort((a, b) => b.t - a.t).slice(0, 2000)); say(); go('#games'); }
+function add(list) { nameOpenings(list); const by = new Map(db.games.map(g => [g.id, g])); list.forEach(g => by.set(g.id, g)); setGames([...by.values()].sort((a, b) => b.t - a.t).slice(0, 2000)); importing = false; say(); go('#games'); }
 async function importGames() {
   cfg.user = $('#u1').value.trim(); cfg.liUser = $('#u2').value.trim(); cfg.months = +$('#mo').value; saveCfg();
   if (!cfg.user && !cfg.liUser) return say('Fill in at least one username.');
@@ -134,9 +135,16 @@ async function importGames() {
 
 addPage('games', {
   tab: 'games', panel: gamesView,
-  enter() { if (nameOpenings(db.games)) save('games', db.games); }, leave() { filterOpen = false; },
+  enter() { if (nameOpenings(db.games)) save('games', db.games); }, leave() { filterOpen = sure = importing = false; },
+  submit(e) { if (e.id === 'imp') importGames(); }, toggle(e) { if (e.id === 'importMore') openImport = e.open; },
   input(e) { if (e.id === 'fg') { findGame = e.value; $('#gl').innerHTML = gameRows(); } if (e.id === 'fo') { findOpening = e.value; $('#ol').innerHTML = openingRows(); } },
   do: {
+    import() { importing = !importing; show(); if (importing) $('#u1').focus(); },
+    async login() { try { await remote.login(); } catch { say('Login only works over https or on localhost.'); } },
+    async logout() { await remote.logout(); show(); },
+    keep() { sure = false; show(); },
+    forget() { if (!sure) { sure = true; return show(); } sure = false; setGames([]); db.reviews = {}; save('reviews', null); show(); },
+    pgn() { const g = remote.fromPgn($('#pgn').value, $('#pu').value); g.length ? add(g) : say('No games found in that text.'); },
     more() { shownGames += 20; show(); },
     moreOpenings() { shownOpenings += 20; show(); },
     findGame() { findGame = findGame == null ? '' : null; show(); $('#fg')?.focus(); },
@@ -149,17 +157,7 @@ addPage('games', {
     if (d.by) { by = d.by; show(); }
   },
 });
-addPage('import', {
-  tab: 'games', panel: importView, leave() { sure = false; },
-  submit(e) { if (e.id === 'imp') importGames(); },
-  do: {
-    async login() { try { await remote.login(); } catch { say('Login only works over https or on localhost.'); } },
-    async logout() { await remote.logout(); show(); },
-    keep() { sure = false; show(); },
-    forget() { if (!sure) { sure = true; return show(); } sure = false; setGames([]); db.reviews = {}; save('reviews', null); show(); },
-    pgn() { const g = remote.fromPgn($('#pgn').value, $('#pu').value); g.length ? add(g) : say('No games found in that text.'); },
-  },
-});
+addPage('import', { panel: () => '', open() { importing = true; location.replace('#games'); return true; } }); // the old address
 addPage('review', {
   tab: 'games', ready: () => !!R, cur: () => R, side: () => R.g.side,
   above: () => bar(true), under: () => bar(false) + stepBar(), panel: reviewPanel,

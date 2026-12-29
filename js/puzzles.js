@@ -3,7 +3,7 @@ import { Chess, readPuzzle, ratePuzzle } from './core.js';
 import { puzzle } from './remote.js';
 import { LONDON, puzzled, read, save } from './state.js';
 import { openAnalysis } from './studies.js';
-import { addPage, here, show, at, board, arrowOf, toolbar, CHECK } from './ui.js';
+import { addPage, here, show, at, board, arrowOf, toolbar, moveList, streaks, CHECK } from './ui.js';
 import { play } from './sound.js';
 
 // { id, moves, ply, start, side, solution, rating, ... }: moves is the whole game up to now, start is where the puzzle begins,
@@ -30,7 +30,8 @@ const lastMove = () => at(P, P.moves.length).history({ verbose: true }).at(-1);
 const want = () => P.solution[P.moves.length - P.start];
 function solved() {
   P.done = true; play('solved'); board.celebrate(lastMove().to);
-  if (P.rating) { const me = puzzled(), rating = ratePuzzle(me.rating, P.rating, P.score, me.n); P.gained = rating - me.rating; save('puzzleRating', { rating, n: me.n + 1 }); }
+  const me = puzzled(), streak = P.score === 1 ? me.streak + 1 : 0, rating = P.rating ? ratePuzzle(me.rating, P.rating, P.score, me.n) : me.rating, n = me.n + !!P.rating;
+  P.gained = rating - me.rating; save('puzzleRating', { ...(n ? { rating } : {}), n, streak, best: Math.max(streak, me.best) });
   if (P.own) save('puzzles', [...new Set([...read('puzzles') || [], P.id])]);
 }
 function answer(m) {
@@ -47,8 +48,12 @@ const NAMES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: '
 const hinted = () => P?.hint?.ply === P?.moves.length ? P?.hint?.n || 0 : 0;
 const hintText = () => hinted() === 2 ? `play ${want()}` : `move the ${NAMES[new Chess(at(P, P.moves.length).fen()).move(want()).piece]}`;
 
+// Looking back: buttons for one move back and forward, and the moves since the puzzle began.
+const steps = () => ({ left: P.ply > P.start ? '' : 'off', right: P.ply < P.moves.length ? '' : 'off' });
+const played = () => P.moves.length > P.start ? moveList(P, () => '', 'since', P.start) : '';
+
 addPage('puzzles', {
-  tab: 'puzzles', quietSteps: true, cur: () => P || EMPTY, side: () => P?.side || 'w', move: answer,
+  tab: 'puzzles', cur: () => P || EMPTY, side: () => P?.side || 'w', move: answer,
   mine: (g, live) => mine(live),
   arrows: (g, live) => mine(live) && hinted() === 2 ? [arrowOf(g.fen(), want())] : [],
   tip: (g, live) => mine(live) && hinted() === 1 ? arrowOf(g.fen(), want()).from : null,
@@ -56,11 +61,11 @@ addPage('puzzles', {
   enter() { if (!P) next(); },
   above() { // two lines, always, so that the board stays where it is
     const [text, cls] = loading ? ['loading', 'soft'] : !P ? ['no puzzles right now', 'soft'] : P.done ? ['solved', 'good'] : P.said ? [P.said, 'err'] : hinted() ? [hintText(), ''] : [P.moves.length > P.start ? 'right, go on' : 'find the best move', ''];
-    const below = !P || loading ? '&nbsp;' : !P.done ? `${P.side === 'w' ? 'white' : 'black'} to move` : P.rating ? `this puzzle: ${P.rating}` : 'without a rating', g = P?.done && !loading ? P.gained : null;
-    return `<div><p class="say ${cls}" aria-live="polite">${text}</p><p class="soft">${below}</p></div><div class="rating"><small>your rating</small><p><b>${puzzled().rating}</b>${g ? `<i class="${g > 0 ? 'up' : 'down'}">${g > 0 ? '+' : '\u2212'}${Math.abs(g)}</i>` : ''}</p></div>`;
+    const below = !P || loading ? '&nbsp;' : !P.done ? `${P.side === 'w' ? 'white' : 'black'} to move` : P.rating ? `this puzzle: ${P.rating}` : 'without a rating', g = P?.done && !loading ? P.gained : null, me = puzzled();
+    return `<div><p class="say ${cls}" aria-live="polite">${text}</p><p class="soft">${below}</p></div><div class="rating">${streaks(P && !P.done && P.score < 1 ? 0 : me.streak, me.best)}<p><small>rating</small>${g ? `<i class="${g > 0 ? 'up' : 'down'}">${g > 0 ? '+' : '\u2212'}${Math.abs(g)}</i>` : ''}<b>${me.rating}</b></p></div>`;
   },
   // analyzing and the next puzzle only come when it's solved; with two hints everyone gets there
-  under: () => loading || !P ? toolbar({ hint: loading ? 'wait' : 'off' }, loading ? '' : 'try again') : P.done ? toolbar({ analyze: '' }, 'next puzzle') : toolbar({ hint: hinted() === 2 ? 'off' : P.wait ? 'wait' : '' }),
+  under: () => loading || !P ? toolbar({ hint: loading ? 'wait' : 'off' }, loading ? '' : 'try again') : P.done ? toolbar({ analyze: '', ...steps() }, 'next puzzle') + played() : toolbar({ hint: hinted() === 2 ? 'off' : P.wait ? 'wait' : '', ...steps() }) + played(),
   panel: () => '',
   key(e) {
     if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) this.do.next(); else if (e.key === 'a') this.do.analyze(); else if (e.key === 'h') this.do.hint();

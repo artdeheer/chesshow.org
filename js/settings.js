@@ -21,7 +21,7 @@ const settingsView = () => `<h2>settings</h2>
   <div class="stack"><h3>sound</h3><div class="joined" role="group" aria-label="sound">${['on', 'off'].map(x => `<button data-sound="${x}" aria-pressed="${!!cfg.quiet === (x === 'off')}">${icon(x)}${x}</button>`).join('')}</div></div>
   ${ratingView()}
   <div class="stack"><h3>your progress is saved in this browser</h3><div class="row"><button class="press" data-do="export">${icon('save')}save a backup</button><button class="press" data-do="import">${icon('load')}load a backup</button><input type="file" id="file" accept=".json" hidden><button class="danger" data-do="reset">${confirmReset ? 'click again to erase' : 'erase'}</button></div>${messageLine('')}</div>
-  <p class="soft">The London lines were chosen with help from Claude and checked with Stockfish 19. Names of openings come from the public-domain Lichess openings list. Stockfish is <a href="https://github.com/nmrugg/stockfish.js">free software under the GPL</a>.</p>`;
+  <p class="soft">The London lines were chosen with help from Claude and checked with Stockfish 19. Names of openings come from the public-domain Lichess openings list. Stockfish is <a href="https://github.com/nmrugg/stockfish.js">free software under the GPL</a>. The chess pieces are by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Colin M.L. Burnett</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>).</p>`;
 
 async function importFile(f) {
   try {

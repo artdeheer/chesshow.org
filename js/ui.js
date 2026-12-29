@@ -68,7 +68,8 @@ export const navRow = () => `<div class="nav"><p id="cp"></p><p class="eng" id="
 let keep = false;
 export const keepSide = () => { keep = true; };
 // The moves run on like text, a number stays with its move. look 'whole': a whole game, in a part of the panel that scrolls by itself
-export const moveList = (c, cls = () => '', look = '') => `<div class="moves ${look}">${c.moves.map((m, i) => `${i % 2 ? '' : `<div><span>${i / 2 + 1}.</span>`}<button class="${cls(i)}" data-ply="${i + 1}"${i + 1 === c.ply ? ' aria-current="step"' : ''}>${esc(m)}</button>${i % 2 ? '' : '</div>'}`).join('')}</div>`;
+// from: leave out the moves before this one
+export const moveList = (c, cls = () => '', look = '', from = 0) => `<div class="moves ${look}">${c.moves.map((m, i) => i < from ? '' : `${i % 2 && i > from ? '' : `<div><span>${(i >> 1) + 1}${i % 2 ? '...' : '.'}</span>`}<button class="${cls(i)}" data-ply="${i + 1}"${i + 1 === c.ply ? ' aria-current="step"' : ''}>${esc(m)}</button>${i % 2 ? '' : '</div>'}`).join('')}</div>`;
 
 /* ---------- icons ---------- */
 const ICONS = {
@@ -81,6 +82,7 @@ const ICONS = {
   save: '<path d="M12 3.5V15M7.5 10.5L12 15l4.5-4.5M4.5 20.5h15"/>', load: '<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M4.5 20.5h15"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   flame: '<path d="M12 2.5c.6 3.6 5.8 6 5.8 11.6a5.8 5.8 0 0 1-11.6 0c0-2.4 1.1-4 2.4-5.3.2 1.6.8 2.5 1.8 3C10 8.5 10.4 5 12 2.500z"/>', trophy: '<path d="M7.5 4h9v5.500a4.5 4.5 0 0 1-9 0zM7.5 5.500H4c0 3.200 1.300 5 3.900 5.200M16.5 5.500H20c0 3.200-1.300 5-3.900 5.200M12 14v3.500M8 20.500h8M9.5 20.500c0-1.800 1-3 2.5-3s2.5 1.200 2.5 3"/>',
+  star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>', plus: '<path d="M12 4.5v15M4.5 12h15"/>',
   tree: '<path d="M3 12h5M8 12c4 0 3-7 8-7M8 12h8M8 12c4 0 3 7 8 7"/><circle cx="18.5" cy="5" r="2"/><circle cx="18.5" cy="12" r="2"/><circle cx="18.5" cy="19" r="2"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', on: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>', off: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>', filter: '<path d="M4 7h16M7 12h10M10 17h4"/>', chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>',
@@ -90,13 +92,13 @@ export const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="tru
 export const iconButton = (n, act, label, on, words) => `<button class="tool${words ? ' wide' : ''}" data-do="${act}"${words ? '' : ` aria-label="${label}" title="${label}"`} aria-expanded="${!!on}">${icon(n)}${words ? label : ''}</button>`;
 /* ---------- the toolbar under the board ---------- */
 // Icon buttons: the name shows on hover and with the keyboard, and on a phone as a word under the icon.
-const TOOLS = { hint: ['hint', 'hint', 'h'], analyze: ['analyze', 'analyze', 'a'], takeback: ['take back', 'take back'], flip: ['flip board', 'flip'] };
+const TOOLS = { hint: ['hint', 'hint', 'h'], analyze: ['analyze', 'analyze', 'a'], takeback: ['take back', 'take back'], flip: ['flip board', 'flip'], left: ['previous move', 'back', '', -1], right: ['next move', 'forward', '', 1] };
 const tool = (ic, label, attrs, word = '') => `<button class="press" aria-label="${label}" ${attrs}>${icon(ic)}${word && `<small>${word}</small>`}</button>`;
 // tools: { name: state }, where 'off' dims a button and 'wait' only ignores it for a moment, so that it doesn't flicker.
 // Flipping is always there, and go is the text of the yellow button; without it there's no such button.
 export const toolbar = (tools, go) => `<div class="toolbar">${Object.entries({ ...tools, flip: '' }).map(([n, state]) => {
-  const [label, word, key] = TOOLS[n]; // not the disabled attribute: that would lose the keyboard's place
-  return tool(n, label, `data-do="${n}"${key ? ` aria-keyshortcuts="${key}"` : ''}${state ? ` aria-disabled="true" data-state="${state}"` : ''}`, word);
+  const [label, word, key, by] = TOOLS[n]; // not the disabled attribute: that would lose the keyboard's place
+  return tool(n, label, `${by ? `data-step="${by}"` : `data-do="${n}"`}${key ? ` aria-keyshortcuts="${key}"` : ''}${state ? ` aria-disabled="true" data-state="${state}"` : ''}`, word);
 }).join('')}${go ? `<button class="go" data-do="next" title="enter">${go}${icon('next')}</button>` : ''}</div>`;
 export const stepBar = () => `<div class="toolbar steps">${[['first', 'first move', -999], ['left', 'previous move', -1], ['right', 'next move', 1], ['last', 'last move', 999]].map(([i, t, n]) => tool(i, t, `data-step="${n}"`)).join('')}${tool('flip', 'flip board', 'data-do="flip"')}</div>`;
 export const backButton = (text, attrs) => `<button class="press back" ${attrs}>${icon('left')}<span>${text}</span></button>`;
@@ -107,6 +109,9 @@ export const info = (label, text) => `<span class="info"><button type="button" a
 // A small picture of a position.
 export const miniBoard = (chess, flipped) => `<span class="mini" aria-hidden="true">${chess.board().flat().filter(Boolean).map(p => { const x = 'abcdefgh'.indexOf(p.square[0]), y = 8 - p.square[1];
   return `<svg viewBox="0 0 45 45" style="left:${(flipped ? 7 - x : x) * 12.5}%;top:${(flipped ? 7 - y : y) * 12.5}%">${PIECES[p.color + p.type]}</svg>`; }).join('')}</span>`;
+// A flame with your streak now, and a trophy with the longest one.
+export const longest = n => `<span class="score" role="img" aria-label="longest streak ${n}" title="longest streak">${icon('trophy')}${n}</span>`;
+export const streaks = (now, best) => `<p class="streak"><span class="score${now ? ' hot' : ''}" role="img" aria-label="streak ${now}" title="streak">${icon('flame')}${now}</span>${longest(best)}</p>`;
 // How much you've learned of something, n from 0 to 1.
 export const bar = n => `<span class="bar" role="img" aria-label="${Math.round(n * 100)}% learned" title="${Math.round(n * 100)}% learned"><i style="width:${n * 100}%"></i></span>`;
 export const CHECK = '<svg viewBox="0 0 24 24"><path d="M6.5 12.500l3.800 3.800 7.200-8"/></svg>'; // on the board when something is solved
@@ -122,12 +127,12 @@ const attr = x => 'data-' + x.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 // How to find the button that has the focus again after drawing it anew.
 export function focused() {
   const f = document.activeElement; if (!f?.closest?.('main')) return null;
-  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy', 'san', 'node', 'view', 'sound'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
+  return f.id ? '#' + CSS.escape(f.id) : ['do', 'step', 'ply', 'line', 'only', 'in', 'all', 'opt', 'fold', 'options', 'side', 'colour', 'by', 'kind', 'themeSet', 'ratingBy', 'san', 'node', 'pick', 'expand', 'fav', 'sound'].filter(x => f.dataset[x] != null).map(x => `[${attr(x)}="${f.dataset[x]}"]`)[0];
 }
 export function show() {
   const { name, id } = here(), p = pages[name], h = location.hash, st = id && study(id);
   document.body.dataset.view = name;
-  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === (a.className === 'sub' ? name : p.tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === p.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (p.open?.(st)) return;
   if (shown !== h) { const s = p.side?.(st); if (s && !keep) board.orient(s === 'b'); keep = false; } // first, because the names beside the board depend on it
   // Redrawing replaces the buttons, so give the focus back to the same one.

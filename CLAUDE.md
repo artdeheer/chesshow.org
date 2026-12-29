@@ -56,7 +56,9 @@ The browser test replaces chess.com and Lichess with made-up answers, so it says
 - `core.js`: logic without any page code (lines, spaced repetition, game review). Tested in Node.
 - `state.js`: loaded data, settings and progress.
 - Which lines flashplay practises is saved in `settings.sel[study id]` as `{ lines: [ids], any, weak }`; nothing saved means only the first main line, and there's always at least one. Read it with `sel(st)` and change it with `choose(st, {...})`, never directly. `selection()` in `core.js` also reads the older `{ off, on }` form, which can still come from old visitors and backup files; keep that working.
-- `data/studies.js`: which studies show. Only the London for now; the others are archived there, add an id to bring one back.
+- Studies on the first page are your favourites: `favourites()` and `favourite(id)` in `state.js`, saved in `settings.fav`; `data/studies.js` has the ones you start with. The window behind the big plus has all openings.
+- The analysis lists the moves from the position on the board with their percentage, and under each move the lines it leads to. Pressing a line gives it one of the colours `--line-0` to `--line-7`, also for its arrow (`picks` and `colours()` in `studies.js`).
+- You choose the line you play inside the flashcards (`linesHtml()`): one line, or all main lines mixed.
 - Analysis (`#study-`) and flashcards (`#play-`) are two halves of one page: `head()` in `studies.js` is the shared top of the panel with the switch. The board must stay in exactly the same place; the browser test checks that.
 - How much is learned: `prog.share(lines)`, the share of moves you got right the last time.
 - `ui.js`: board, address bar and drawing. The comment at the top lists what a page can do.

@@ -62,7 +62,7 @@ addPage('minigame-crazy', {
   after() { if (!P) clear(); },
   top: () => `<div class="crumbs">${backButton('minigames', 'data-go="#minigames"')}<span class="soft">${saved().total} solved</span></div>`,
   above: () => `<p><b>${esc(P?.t) || '&nbsp;'}</b></p><p class="say ${P?.done ? 'good' : P?.said ? 'err' : 'soft'}" aria-live="polite">${words()}</p>`, // two lines, always, so that the board stays where it is
-  under: () => P?.pick ? choice() : toolbar({ hint: !P || P.done || hinted() === 2 ? 'off' : P.wait ? 'wait' : '' }, 'next puzzle'),
+  under: () => P?.pick ? choice() : toolbar({ hint: !P || P.done || hinted() === 2 ? 'off' : P.wait ? 'wait' : '', left: P?.moves.length ? '' : 'off', right: P?.moves.length ? '' : 'off' }, 'next puzzle'),
   panel: () => '',
   click(d) { if (d.promo && P?.pick) answer(at(P).move({ ...P.pick, promotion: d.promo })); },
   key(e) { if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) next(); else if (e.key === 'h') this.do.hint(); },

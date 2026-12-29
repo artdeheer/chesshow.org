@@ -3,7 +3,7 @@ import { key, judge, pick, startAt } from './core.js';
 import * as engine from './engine.js';
 import { esc, sel, prog, saveProg } from './state.js';
 import { addPage, here, go, show, draw, at, board, arrowOf, toolbar, keepSide } from './ui.js';
-import { head, openAnalysis, openLines } from './studies.js';
+import { chooseLine, favouriteClicked, head, linesHtml, openAnalysis, openLines, setColour, setOption, toggled } from './studies.js';
 
 // { st, line, moves, ply, book, ... }: book is true as long as the position is in the line,
 // wrong holds the half-moves you got wrong, free the ones you played after the line and can take back, wait is true while the other side is to move.
@@ -11,12 +11,12 @@ let Q = null;
 export const reset = () => { clearTimeout(Q?.timer); Q = null; };
 export const resumeOrStart = id => { if (Q && !Q.line) reset(); go('#play-' + id); }; // the card you were on, otherwise a new one
 const card = (san, fen, st = Q.st) => st.checked ? key(fen) : key(fen) + '|' + san;
-function deal(st) {
+function deal(st, from) { // from: where in the line to start, otherwise at the first position that needs work
   engine.stop(); clearTimeout(Q?.timer);
   const now = Date.now(), last = Q?.st === st ? Q : null, { lines, weak } = sel(st);
   const l = pick(prog, weak ? prog.shaky(lines) : lines, last?.line?.done, now);
   if (!l) { Q = { st, line: null, moves: [], ply: 0 }; return go('#play-' + st.id); }
-  const i = startAt(prog, l, now, { weak, last: last?.line === l ? last.i : null });
+  const i = from ?? startAt(prog, l, now, { weak, last: last?.line === l ? last.i : null });
   const start = l.cards.length ? i * 2 + (st.side === 'w' ? 0 : 1) : l.m.length;
   Q = { st, line: l, i, moves: l.m.slice(0, start), ply: Math.min(start, l.m.length), book: l.cards.length > 0, wrong: new Set(), free: [], tries: 0, wait: false, over: false, said: '', note: '', best: null };
   if (!Q.book) resume();
@@ -81,11 +81,11 @@ function resume() { // after the analysis board, or when a card starts outside a
   if (mine) { if (!Q.book) think(); } else if (Q.book) later(bookReply, 400); else computer();
 }
 function playPanel() {
-  const top = head(Q.st, 'play'); if (!Q.line) return `${top}<p>No lines you get wrong right now.</p><button data-do="lines">choose lines</button>`;
+  const top = head(Q.st, 'play'); if (!Q.line) return `${top}<div id="card"><p>No lines you get wrong right now.</p></div><div id="view">${linesHtml(Q.st)}</div>`;
   const mine = !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
   const text = Q.said || Q.note || (Q.over ? 'End of this position.' : mine ? 'Your move.' : '');
-  return `${top}<p class="soft" id="card">${esc(Q.line.t)}</p><div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
-  <p class="say ${Q.said ? 'err' : Q.note ? '' : 'soft'}" aria-live="polite">${esc(text)}</p>`;
+  return `${top}<div id="card"><p class="soft">${esc(Q.line.t)}</p><div class="words" aria-label="moves so far">${Q.moves.map((m, i) => `<span class="${Q.wrong.has(i) ? 'x' : (i % 2 === 0) === (Q.st.side === 'w') ? 'w' : ''}">${esc(m)}</span>`).join('')}${Q.over ? '' : '<span class="caret" aria-hidden="true"></span>'}</div>
+  <p class="say ${Q.said ? 'err' : Q.note ? '' : 'soft'}" aria-live="polite">${esc(text)}</p></div><div id="view">${linesHtml(Q.st)}</div>`;
 }
 function tools() {
   const mine = Q.line && !Q.over && !Q.wait && at(Q, Q.moves.length).turn() === Q.st.side;
@@ -95,7 +95,13 @@ function tools() {
 addPage('play', {
   tab: 'studies', path: true, quietSteps: true, cur: () => Q, side: st => st.side,
   open(st) { if (Q?.st.id !== st.id) { deal(st); return true; } },
-  under: tools, panel: playPanel, move: answer,
+  under: tools, panel: playPanel, move: answer, toggle: toggled,
+  click(d, st) {
+    if (d.fav) return favouriteClicked(d);
+    if (d.line) { chooseLine(st, d.line); reset(); deal(st, d.line === '*' ? undefined : 0); } // a line you choose starts at its beginning
+    else if (d.side) { setColour(st, d.side); reset(); deal(st); }
+  },
+  change(e, st) { if (e.dataset.opt) { setOption(st, e); if (!Q?.line) deal(st); else show(); } },
   mine: (g, live) => live && !Q.wait && !Q.over && !!Q.line && g.turn() === Q.st.side,
   arrows(g, live) {
     if (!this.mine(g, live)) return []; const fen = g.fen(), s = Q.line.m[Q.ply];
