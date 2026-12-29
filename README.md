@@ -17,7 +17,7 @@ Then open http://localhost:8000. Opening `index.html` as a file doesn't work, be
 - **Games:** import from chess.com, Lichess or a PGN. The openings you played are listed with how often you won. Stockfish reviews a game with a graph, accuracy, and a kind for every move, from brilliant to blunder; arrows show the move you played and the best one.
 - **The board:** draw arrows and circles with the right mouse button (with shift, alt or both for other colours); a click removes them. The buttons under it show their names when you point at them, and on a phone as words.
 - **Puzzles:** from Lichess, near your own puzzle rating, or from a small built-in set without ratings when Lichess can't be reached. The first hint names the piece and the second shows the move. One hint counts as half a point, a mistake or two hints as none. Time mode gives you one minute for as many puzzles as you can, from easy to hard, with at most three mistakes.
-- **Stats:** your ratings on chess.com and Lichess, puzzles, records, studies, games and minigames on one page.
+- **Stats:** your ratings on chess.com and Lichess (press one for its graph), puzzles, records, studies, games and minigames on one page.
 - **Accounts:** optional, with Lichess or Google. They keep progress, records, likes and own studies, and put them on every device. No passwords and no email addresses. Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the settings of the Cloudflare Pages project; without them only Lichess is offered.
 - **Minigames:** blind guessing shows a random board for 5 seconds, then asks what stood on one square. Crazy puzzles are positions that would never happen in a game, such as ten queens against a knight, with a forced mate in 1 to 5.
 

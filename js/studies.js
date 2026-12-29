@@ -21,7 +21,7 @@ const tint = st => st.own?.colour != null ? ` tinted c${st.own.colour}` : '';
 export function head(st, mode) {
   const n = prog.share(mainLines(st));
   return `<div class="stack${tint(st)}"><div class="title"><h2>${esc(st.t)}</h2><div class="acts">${star(st)}${st.own ? '' : heart(st.id)}<button class="edit" data-edit="${st.id}" aria-label="${st.own ? 'edit' : 'make your own version'}" title="${st.own ? 'edit' : 'make your own version'}">${icon('pencil')}</button></div></div>
-  ${st.own?.about.trim() ? `<p class="soft about">${esc(st.own.about)}</p>` : ''}<div class="known">${bar(n)}<small class="soft">${Math.round(n * 100)}% learned</small></div>
+  ${st.own?.about.trim() ? `<p class="soft about">${esc(st.own.about)}</p>` : ''}${bar(n)}
   <div class="switch modes" role="group" aria-label="mode">${[['analyze', 'analysis'], ['play', 'reply']].map(([v, t]) => `<button data-do="${v}" aria-pressed="${v === mode}">${t}</button>`).join('')}</div></div>`;
 }
 // What you wrote about a position, or the explanation of a checked move.
@@ -57,7 +57,7 @@ function picture(x) {
 }
 function card(id) {
   const st = study(id), n = prog.share(mainLines(st));
-  return `<li><button class="card${tint(st)}" data-open="${id}">${picture(st)}<b>${esc(st.t)}</b>${bar(n)}<span>${Math.round(n * 100)}% learned</span></button></li>`;
+  return `<li><button class="card${tint(st)}" data-open="${id}">${picture(st)}<b>${esc(st.t)}</b>${bar(n)}</button></li>`;
 }
 const win = $('#openings-window');
 let query = '', sort = 'usual', only = false; // sort: 'usual' (the openings with the most variations first) or 'liked'

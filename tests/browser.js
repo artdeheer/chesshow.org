@@ -68,6 +68,7 @@ test.before(async () => {
     if (u.includes('lichess.org/oauth')) { const q = new URL(u).searchParams; return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(q.get('redirect_uri') + '?code=abc&state=' + q.get('state'))})</script>` }); }
     if (u.endsWith('/pub/player/tester/stats')) return send({ chess_blitz: { last: { rating: 1512, date: 1, rd: 40 }, best: { rating: 1600 } }, chess_rapid: { last: { rating: 1580 } }, tactics: {} });
     if (u.endsWith('/api/user/litester')) return send({ id: 'litester', username: 'LiTester', perfs: { blitz: { games: 40, rating: 1777, rd: 50 }, bullet: { games: 0, rating: 1500, prov: true }, puzzle: { games: 9, rating: 1888 } } });
+    if (u.endsWith('/api/user/litester/rating-history')) { const p = n => { const d = new Date(now - n * DAY); return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]; }; return send([{ name: 'Blitz', points: Array.from({ length: 80 }, (_, i) => [...p(800 - i * 10), 1500 + i * 3 + i % 7 * 9]) }, { name: 'Puzzles', points: [] }]); }
     if (u.includes('/api/token')) return send({ access_token: 'x' });
     if (u.includes('/api/account')) return send({ username: 'LiTester' });
     if (u.includes('/api/puzzle/batch/mix')) { puzzlesAsked++; level = new URL(u).searchParams.get('difficulty'); const p = puzzles.shift(); return p ? p === 429 ? r.fulfill({ status: 429, headers: cors }) : send({ puzzles: p }) : r.abort(); }
@@ -81,7 +82,7 @@ test.before(async () => {
 test.after(async () => { await browser?.close(); server.close(); });
 
 test('studies: the London on a card, and its page is an analysis board', async () => {
-  await open(''); await shot('studies'); assert.equal(await page.locator('.card').count(), 2); assert.match(await text('.card >> nth=0'), /london system\s+0% learned/i); assert.equal(await page.locator('.mini svg').count(), 32);
+  await open(''); await shot('studies'); assert.equal(await page.locator('.card').count(), 2); assert.match(await text('.card >> nth=0'), /^london system$/i); assert.equal(await page.locator('.mini svg').count(), 32);
   await page.click('[data-open]'); await page.waitForFunction(() => document.querySelector('#eng')?.textContent.startsWith('best'));
   assert.match(await page.getAttribute('#eval', 'aria-label'), /equal|ahead/); assert.ok(await page.locator('.ln').count() > 20); await shot('study');
   await page.click('[data-step="-999"]'); await square('e2'); await square('e4'); assert.match(await text('#under'), /e4/);
@@ -93,7 +94,7 @@ test('flashcards: a whole line, the switch to the analysis and back, then Stockf
   await play(); await play(); const before = await myTurn().then(played); await shot('flashcards');
   await page.click('.modes [data-do=analyze]'); await page.locator('#eng').waitFor(); assert.deepEqual(await stage(), at); assert.match(await text('.moves [aria-current]'), new RegExp(before.at(-1))); await page.click('.modes [data-do=play]'); await myTurn(); assert.deepEqual(await played(), before);
   while (pos[key((await myTurn()).fen())] && (await played()).length < 19) await play();
-  await myTurn(); assert.ok((await played()).length >= 20); assert.doesNotMatch(await text('.title'), /\b0% learned/i);
+  await myTurn(); assert.ok((await played()).length >= 20); assert.doesNotMatch(await text('#panel'), /%/);
   const deal = async () => { await page.click('[data-do=next]'); await myTurn(); assert.equal(await line(), 'The full setup'); return (await played()).length; };
   let last = 0; for (let i = 0; i < 6; i++) { const n = await deal(); assert.notEqual(n, last); last = n; } // the only selected line, each time from another position
   assert.equal(await page.locator('#arrows line').count(), 0); // no arrow until you get it wrong
@@ -323,7 +324,14 @@ test('puzzles: time mode, and looking at the puzzles again', async () => {
 test('stats: ratings from both sites, and everything else', async () => {
   const tiles = t => page.locator('section section', { has: page.locator('h3', { hasText: t }) }).locator('.tile').evaluateAll(l => Object.fromEntries(l.map(e => [e.querySelector('small').textContent, e.querySelector('b').textContent])));
   await page.evaluate(() => { const s = JSON.parse(localStorage.settings); s.user = 'Tester'; s.liUser = 'LiTester'; localStorage.settings = JSON.stringify(s); }); await open('#stats'); await page.reload(); await page.getByText('1888').waitFor();
-  assert.deepEqual(await tiles(/^chess\.com/), { blitz: '1512', rapid: '1580' }); assert.deepEqual(await tiles(/^lichess/), { blitz: '1777', puzzle: '1888' }); assert.equal((await tiles('time mode')).record, '3'); assert.equal((await tiles('puzzles')).rating, '1508'); assert.deepEqual(await tiles(/^games/), { games: '4', won: '1', draw: '1', lost: '2', 'win rate': '25%' }); assert.ok(+(await tiles('studies'))['replies in total'] > 0); await page.locator('.learned summary').first().click(); assert.match(await page.locator('.learned ul li').first().innerText(), /[\s\S]*\d+ repl(y|ies)\s+\d+% right/); await shot('stats');
+  assert.deepEqual(await tiles(/^chess\.com/), { blitz: '1512', rapid: '1580' }); assert.deepEqual(await tiles(/^lichess/), { blitz: '1777', puzzle: '1888' }); assert.equal((await tiles('time mode')).record, '3'); assert.equal((await tiles('puzzles')).rating, '1508'); assert.deepEqual(await tiles(/^games/), { games: '4', won: '1', draw: '1', lost: '2', 'win rate': '25%' }); assert.ok(+(await tiles('studies'))['replies in total'] > 0); await page.locator('.learned summary').first().click(); assert.match(await page.locator('.learned ul li').first().innerText(), /\d+ repl(y|ies)$/); await shot('stats');
+  // a rating is a button with a graph behind it, for a period you choose
+  const press = (site, kind) => page.click(`[data-rating=${site}][data-kind=${kind}]`), quiet = () => page.waitForFunction(() => document.querySelector('#readNote')?.textContent === ''), d = () => page.locator('#plot path').getAttribute('d'), n = async () => (await d()).split('L').length;
+  await press('lichess', 'blitz'); await quiet(); assert.equal(await page.locator('#plot').count(), 1); const few = await n(); assert.match(await text('#read'), /in 90 days/); await shot('rating');
+  await page.click('[data-span=all]'); await quiet(); assert.equal(await n(), 81); assert.match(await text('#read'), /^\+277 since/); await shot('rating-all'); await page.click('[data-span="30"]'); assert.ok(await n() < few);
+  const b = await page.locator('#plot').boundingBox(); await page.mouse.move(b.x + b.width - 2, b.y + 50); assert.match(await text('#read'), /^1777 \d+ \w+ 20/); assert.ok(await page.locator('#plot .spot').isVisible()); await page.mouse.move(b.x, b.y - 150); assert.match(await text('#read'), /in 30 days/);
+  await press('chesscom', 'rapid'); await quiet(); assert.equal(await page.locator('#plot').count(), 1); assert.match(await d(), /L100 /); await page.click('[data-span=all]'); await quiet(); assert.match(await text('#read'), /since/); assert.deepEqual(await page.evaluate(() => Object.keys(JSON.parse(localStorage.history).months).length), 1); await page.setViewportSize({ width: 390, height: 780 }); await shot('phone-rating'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await page.setViewportSize({ width: 1280, height: 820 });
+  await press('chesscom', 'rapid'); assert.equal(await page.locator('#plot').count(), 0);
   await page.evaluate(() => { const s = JSON.parse(localStorage.settings); s.liUser = ''; localStorage.settings = JSON.stringify(s); }); await page.reload(); await page.getByText('1580').waitFor(); assert.equal(await page.getByText('1888').count(), 0);
 });
 test('Lichess login, statistics and settings', async () => {

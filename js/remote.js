@@ -150,3 +150,19 @@ export async function ratings(site, user) {
   const d = await r.json(), kinds = com ? ['bullet', 'blitz', 'rapid', 'daily'] : ['bullet', 'blitz', 'rapid', 'classical', 'puzzle'];
   return Object.fromEntries(kinds.map(k => [k, com ? d['chess_' + k]?.last?.rating : d.perfs?.[k]?.games ? d.perfs[k].rating : null]).filter(([, v]) => v > 0));
 }
+// What your ratings were. Lichess gives the whole past in one answer: { blitz: [[day, rating], ...], ... }.
+const LI_KINDS = { Bullet: 'bullet', Blitz: 'blitz', Rapid: 'rapid', Classical: 'classical', Puzzles: 'puzzle' };
+export async function lichessHistory(user) {
+  const r = await fetch(`${LI}/api/user/${encodeURIComponent(user)}/rating-history`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw fail('Lichess', r, user);
+  return Object.fromEntries((await r.json()).filter(k => LI_KINDS[k.name]).map(k => [LI_KINDS[k.name], k.points.map(([y, m, d, rating]) => [Date.UTC(y, m, d) / 864e5, rating])]));
+}
+// Chess.com has no such list, but your rating is in every game. The months with games, as 2026/11, and the games of one month.
+const comGames = user => `https://api.chess.com/pub/player/${encodeURIComponent(user)}/games/`;
+export async function chessComMonths(user) {
+  const r = await fetch(comGames(user) + 'archives', { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw fail('Chess.com', r, user);
+  return (await r.json()).archives.map(a => a.split('/').slice(-2).join('/')).filter(m => /^\d{4}\/\d\d$/.test(m));
+}
+export async function chessComMonth(user, month) {
+  const r = await fetch(comGames(user) + month, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw fail('Chess.com', r, user);
+  return (await r.json()).games.filter(g => g.rules === 'chess').map(g => ({ t: g.end_time * 1000, kind: g.time_class, rating: (g.white.username.toLowerCase() === user ? g.white : g.black).rating })).filter(g => g.rating > 0);
+}

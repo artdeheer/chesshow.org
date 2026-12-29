@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, ratePuzzle, difficulty, key, Chess, DAY } from '../js/core.js';
+import { daily, graph, period, scale } from '../js/ratings.js';
 import { doneNodes, fromFile, layout, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
 import { FIRST_LINES } from '../data/first-lines.js';
 import { blank, build, clean, copyOf, fromPgn as linesFromPgn, playMove } from '../js/own.js';
@@ -257,4 +258,12 @@ test('likes on the server: counted once per browser, only real openings, only fr
   for (const bad of ['', '[]', 'null', '{', { id: 'nope', on: true, who }, { id: 'ruy-lopez', on: 1, who }, { id: 'ruy-lopez', on: true, who: 'short' }, { id: 'ruy-lopez', on: true, who: "x'; DROP TABLE likes; --aaaaa" }, 'x'.repeat(400)]) assert.equal((await post(bad))[0], 400);
   assert.equal((await post({ id: 'ruy-lopez', on: true, who }, 'https://evil.nl'))[0], 403); assert.equal((await post({ id: 'ruy-lopez', on: true, who }, 'https://x.nl', {}))[0], 503);
   assert.ok(db.prepare('SELECT who FROM likes').all().every(r => /^[0-9a-f]{64}$/.test(r.who) && !r.who.includes(who))); assert.equal(new Set(db.prepare('SELECT who FROM likes').all().map(r => r.who)).size, 2); // what's stored doesn't show who, or that two likes are from the same person
+});
+test('the graph of a rating: one point a day, a period, and round numbers', () => {
+  assert.deepEqual(daily([{ t: 2 * DAY + 5, rating: 1510 }, { t: 2 * DAY, rating: 1500 }, { t: DAY, rating: 1490 }]), [[1, 1490], [2, 1510]]);
+  const p = [[10, 1400], [50, 1450], [95, 1500]];
+  assert.deepEqual(period(p, '30', 1512, 100), [[70, 1450], [95, 1500], [100, 1512]]); // it was 1450 when the period began
+  assert.deepEqual(period(p, 'all', null, 100), p); assert.deepEqual(period(p, '30', 1512, 95).at(-1), [95, 1512]); assert.deepEqual(period([], '30', 1512, 100), []);
+  assert.deepEqual(scale([1450, 1512]), [1440, 1460, 1480, 1500, 1520]); assert.ok(scale([1500]).length > 1); assert.ok(scale([400, 3000]).length <= 5);
+  for (const [a, b] of [[p, 'all'], [[[100, 1500]], 'all'], [[[100, 1500]], '30']]) assert.ok(!/NaN|Infinity/.test(graph(a, b, 100).html));
 });

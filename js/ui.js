@@ -119,7 +119,7 @@ export const miniBoard = (chess, flipped) => `<span class="mini" aria-hidden="tr
 export const longest = n => `<span class="score" role="img" aria-label="longest streak ${n}" title="longest streak">${icon('trophy')}${n}</span>`;
 export const streaks = (now, best) => `<p class="streak"><span class="score${now ? ' hot' : ''}" role="img" aria-label="streak ${now}" title="streak">${icon('flame')}${now}</span>${longest(best)}</p>`;
 // How much you've learned of something, n from 0 to 1.
-export const bar = n => `<span class="bar" role="img" aria-label="${Math.round(n * 100)}% learned" title="${Math.round(n * 100)}% learned"><i style="width:${n * 100}%"></i></span>`;
+export const bar = n => `<span class="bar" aria-hidden="true"><i style="width:${n * 100}%"></i></span>`;
 export const CHECK = '<svg viewBox="0 0 24 24"><path d="M6.5 12.500l3.800 3.800 7.200-8"/></svg>'; // on the board when something is solved
 
 /* ---------- messages ---------- */
