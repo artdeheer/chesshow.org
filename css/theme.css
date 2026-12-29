@@ -2,7 +2,7 @@
    style.css only arranges things and refers to these names. No other file contains colours or fonts.
 
    A theme is one :root[data-theme=...] block. To add one, copy a block, give it a name, and add that name
-   to THEMES in js/settings.js. The colours follow Monkeytype's "serika" themes, the shapes are like chess.com's. */
+   to THEMES in js/settings.js. The colours are our own: dark blue-grey, warm white and gold. The shapes are like chess.com's. */
 @import url('https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap');
 
 :root {
@@ -40,7 +40,7 @@
   --page-text: 720px;   /* widest list or form */
 
   /* the board: the same in every theme unless a theme changes it */
-  --board-mark: #e2b714;     /* last move and selected square */
+  --board-mark: #f0b72f;     /* last move and selected square */
   --board-wrong: #ca4754;
   --board-hint: #0006;       /* dots on squares you can go to */
   --board-tip: #5b8fd0;      /* the piece a hint points at */
@@ -49,7 +49,7 @@
   --draw-red: #c4403f;
   --draw-blue: #3576b8;
   --draw-yellow: #dd9f1f;
-  --board-label: #2c2e31;
+  --board-label: #272a30;
   --arrow: #b8860b;
   /* the lines you colour in the analysis, in the list and as arrows */
   --line-0: #e2a800;
@@ -83,20 +83,20 @@
   /* results of games */
   --won: #558529;
   --lost: #cf4350;
-  --draw: #84868b;
+  --draw: #7b8290;
   --on-result: #ffffff;
 }
 
 :root, :root[data-theme=dark] {
   color-scheme: dark;
   --logo: var(--accent);
-  --bg: #323437;
-  --bg-alt: #2c2e31;     /* buttons, fields, hovered rows */
-  --text: #d1d0c5;
-  --text-soft: #9b9da1;
-  --accent: #e2b714;
-  --on-accent: #2c2e31;  /* text on the accent colour */
-  --error: #e8707c;
+  --bg: #2e3138;
+  --bg-alt: #272a30;     /* buttons, fields, hovered rows */
+  --text: #dddbd1;
+  --text-soft: #9fa2aa;
+  --accent: #f0b72f;
+  --on-accent: #272a30;  /* text on the accent colour */
+  --error: #ec7d88;
   /* kinds of moves, after chess.com */
   --brilliant: #26c2a3;
   --great: #86afd6;
@@ -108,17 +108,17 @@
   --mistake: #ff9f4f;
   --miss: #ffa79c;
   --blunder: #ff6b5e;
-  --square-light: #d1d0c5;
-  --square-dark: #84868b;
+  --square-light: #dddbd1;
+  --square-dark: #7b8290;
 }
 
 :root[data-theme=light] {
   color-scheme: light;
-  --bg: #e1e1e3;
-  --bg-alt: #d1d3d8;
-  --text: #323437;
-  --text-soft: #5c6066;
-  --accent: #7d6300;
+  --bg: #e7e5e0;
+  --bg-alt: #dfdcd5;
+  --text: #2e3138;
+  --text-soft: #54585f;
+  --accent: #7a5a00;
   --on-accent: #ffffff;
   --error: #b8232f;
   --brilliant: #0b6a58;
@@ -127,10 +127,10 @@
   --excellent: #3f6b2a;
   --good: #55622f;
   --book: #7a5030;
-  --inaccuracy: #7d6300;
+  --inaccuracy: #7a5a00;
   --mistake: #8f4a12;
   --miss: #a5443a;
   --blunder: #b8232f;
-  --square-light: #f2f2f3;
-  --square-dark: #9ba0a8;
+  --square-light: #f4f2ec;
+  --square-dark: #98a0ad;
 }

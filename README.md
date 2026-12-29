@@ -80,4 +80,4 @@ Upload the folder to any static host with https. `tools`, `tests`, `serve.py`, `
 - `vendor/chess.js`: chess.js 1.4.0, BSD 2-Clause.
 - `js/pieces.js`: chess pieces by Colin M.L. Burnett (cburnett).
 - `data/openings.json`: Lichess chess-openings, CC0.
-- The colours in `css/theme.css` follow Monkeytype's "serika" themes. No Monkeytype code is included.
+- The colours in `css/theme.css` are our own, in a mood inspired by Monkeytype. No Monkeytype code is included.
