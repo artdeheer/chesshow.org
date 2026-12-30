@@ -86,7 +86,7 @@ function view() {
   ${part('time mode', [tile(rush.best, 'record'), tile(rush.solved, 'solved'), tile(rush.runs, rush.runs === 1 ? 'run' : 'runs')])}
   ${part('studies', [tile(studied.reduce((a, x) => a + x.r.n, 0), 'replies in total'), tile(studied.filter(x => x.r.n).length, 'openings practised')], `<ul class="learned">${studied.map(studyRow).join('')}</ul>`)}
   ${part('games', all ? [tile(all, all === 1 ? 'game' : 'games'), tile(n(1), 'won'), tile(n(.5), 'draw'), tile(n(0), 'lost'), tile(Math.round(n(1) / all * 100) + '%', 'win rate')] : [], all ? '' : '<p class="soft">No games imported yet.</p>')}
-  ${part('minigames', [tile(mini.blind || 0, 'blind guessing streak'), tile(+mini.crazy?.total || 0, 'crazy puzzles solved')])}`;
+  ${part('minigames', [tile(mini.pieces || 0, 'pieces remembered in blind guessing'), tile(+mini.crazy?.total || 0, 'crazy puzzles solved')])}`;
 }
 addPage('stats', { tab: 'stats', panel: view, enter() { refresh(); load(); }, click(d) {
   if (d.rating) G = G?.site === d.rating && G.kind === d.kind ? null : { site: d.rating, kind: d.kind }; else if (d.span) span = d.span; else return;

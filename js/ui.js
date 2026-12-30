@@ -88,6 +88,7 @@ const ICONS = {
   flame: '<path d="M12 2.5c.6 3.6 5.8 6 5.8 11.6a5.8 5.8 0 0 1-11.6 0c0-2.4 1.1-4 2.4-5.3.2 1.6.8 2.5 1.8 3C10 8.5 10.4 5 12 2.500z"/>', trophy: '<path d="M7.5 4h9v5.500a4.5 4.5 0 0 1-9 0zM7.5 5.500H4c0 3.200 1.300 5 3.900 5.200M16.5 5.500H20c0 3.200-1.300 5-3.900 5.200M12 14v3.500M8 20.500h8M9.5 20.500c0-1.800 1-3 2.5-3s2.5 1.200 2.5 3"/>',
   star: '<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>', plus: '<path d="M12 4.5v15M4.5 12h15"/>',
   heart: '<path d="M12 20s-7.5-4.6-9-9.2C2 7.3 4.2 4.5 7.3 4.5c2 0 3.7 1.1 4.7 2.8 1-1.7 2.7-2.8 4.7-2.8 3.1 0 5.3 2.8 4.3 6.3C19.5 15.4 12 20 12 20z"/>', pencil: '<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/>', trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>', cut: '<circle cx="6.5" cy="6.5" r="2.7"/><circle cx="6.5" cy="17.5" r="2.7"/><path d="M8.8 8.2L20 17M8.8 15.8L20 7"/>', picture: '<path d="M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3 5 5"/><circle cx="15.5" cy="9" r="1.3"/>', up: '<path d="M12 19.5V5M6 11l6-6 6 6"/>', paste: '<path d="M8 5H5.5v15.5h13V5H16M8.5 3.5h7v3.5h-7zM9 12h6M9 16h4"/>',
+  pawn: '<path d="M12 3.3a3.2 3.2 0 1 1 0 6.4a3.2 3.2 0 1 1 0-6.4zM8.5 11.5h7M10.3 11.5c0 2.8-.8 4.7-3 6.5h9.4c-2.2-1.8-3-3.7-3-6.5M6 20.8h12"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   tree: '<path d="M3 12h5M8 12c4 0 3-7 8-7M8 12h8M8 12c4 0 3 7 8 7"/><circle cx="18.5" cy="5" r="2"/><circle cx="18.5" cy="12" r="2"/><circle cx="18.5" cy="19" r="2"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', on: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>', off: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
@@ -116,7 +117,7 @@ export const info = (label, text) => `<span class="info"><button type="button" a
 export const miniBoard = (chess, flipped) => `<span class="mini" aria-hidden="true">${chess.board().flat().filter(Boolean).map(p => { const x = 'abcdefgh'.indexOf(p.square[0]), y = 8 - p.square[1];
   return `<svg viewBox="0 0 45 45" style="left:${(flipped ? 7 - x : x) * 12.5}%;top:${(flipped ? 7 - y : y) * 12.5}%">${PIECES[p.color + p.type]}</svg>`; }).join('')}</span>`;
 // A flame with your streak now, and a trophy with the longest one.
-export const longest = n => `<span class="score won" role="img" aria-label="longest streak ${n}" title="longest streak">${icon('trophy')}${n}</span>`;
+export const longest = (n, t = 'longest streak') => `<span class="score won" role="img" aria-label="${t} ${n}" title="${t}">${icon('trophy')}${n}</span>`;
 export const streaks = (now, best) => `<p class="streak"><span class="score${now ? ' hot' : ''}" role="img" aria-label="streak ${now}" title="streak">${icon('flame')}${now}</span>${longest(best)}</p>`;
 // How much you've learned of something, n from 0 to 1.
 export const bar = n => `<span class="bar" aria-hidden="true"><i style="width:${n * 100}%"></i></span>`;

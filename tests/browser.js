@@ -361,19 +361,21 @@ test('minigames: blind guessing', async () => {
   for (const hidden of ['#eval', '#arrows line']) assert.equal(await page.locator(hidden).filter({ visible: true }).count(), 0);
   const scores = () => page.locator('.streak .score').evaluateAll(l => l.map(e => e.getAttribute('aria-label')));
   // right, with the keyboard only
-  await begin.focus(); await page.keyboard.press('Enter'); let layout = await pieces(); assert.ok(Object.keys(layout).length >= 8); await shot('blind-look');
+  await begin.focus(); await page.keyboard.press('Enter'); let layout = await pieces(); assert.equal(Object.keys(layout).length, 1); await shot('blind-look');
   const from = page.locator('.pc').first(), was = await from.getAttribute('style'), b = await from.boundingBox(); await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await page.mouse.move(b.x + 120, b.y + 90, { steps: 3 }); assert.equal(await from.getAttribute('style'), was); await page.mouse.up();
   await ask.waitFor({ timeout: 8000 }); assert.deepEqual(await pieces(), {}); await shot('blind-ask');
   assert.ok(await page.locator('#board').isVisible()); const names = await page.locator('.choices button').evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)); assert.equal(new Set(names).size, 13); assert.ok(names.includes('white knight') && names.includes('empty'));
   const right = layout[await asked()] || 'none', tabs = await page.locator('.choices button').evaluateAll((l, p) => l.findIndex(e => e.dataset.piece === p) + 1, right);
   for (let i = 0; i < tabs; i++) await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-  assert.match(await low('#told'), /^right, it was/); assert.deepEqual(await scores(), ['streak 1', 'longest streak 1']); assert.deepEqual(await pieces(), layout); assert.equal(await page.locator('.sq.lm').count(), 1); await shot('blind-right');
+  assert.match(await low('#told'), /^right, it was/); assert.deepEqual(await scores(), ['pieces on the board 1', 'most pieces 1']); assert.equal(await low('[data-do=look]'), 'next: 2 pieces'); assert.deepEqual(await pieces(), layout); assert.equal(await page.locator('.sq.lm').count(), 1); await shot('blind-right');
+  // every board has one piece more
+  for (const n of [2, 3, 4]) { await page.keyboard.press('Enter'); layout = await pieces(); assert.equal(Object.keys(layout).length, n); await ask.waitFor({ timeout: 8000 }); await page.click(`[data-piece=${layout[await asked()] || 'none'}]`); assert.deepEqual(await scores(), ['pieces on the board ' + n, 'most pieces ' + n]); } await shot('blind-four');
   // wrong, in the light theme
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await page.keyboard.press('Enter'); layout = await pieces(); await ask.waitFor({ timeout: 8000 }); await shot('blind-ask-light');
-  await page.click(`[data-piece=${layout[await asked()] === 'wq' ? 'bq' : 'wq'}]`); assert.match(await low('#told'), /^wrong, it was/); assert.deepEqual(await scores(), ['streak 0', 'longest streak 1']); await shot('blind-wrong-light');
+  await page.click(`[data-piece=${layout[await asked()] === 'wq' ? 'bq' : 'wq'}]`); assert.match(await low('#told'), /^wrong, it was/); assert.deepEqual(await scores(), ['pieces on the board 5', 'most pieces 4']); assert.match(await low('#panel'), /you got to 4 pieces, your new record/); await shot('blind-wrong-light');
   // leaving halfway stops the round
-  await begin.click(); await page.click('#top button'); await page.locator('#panel .card').first().waitFor(); assert.equal(await page.locator('.card .score').getAttribute('aria-label'), 'longest streak 1'); await page.goBack(); await begin.waitFor(); await wait(5300); assert.equal(await low('[data-do=look]'), 'start'); assert.ok(!await page.locator('#board').isVisible());
-  await page.reload(); await begin.waitFor(); assert.equal(await page.evaluate(() => localStorage.minigames), '{"blind":1}');
+  assert.equal(await low('[data-do=look]'), 'start again'); await begin.click(); assert.equal(Object.keys(await pieces()).length, 1); await page.click('#top button'); await page.locator('#panel .card').first().waitFor(); assert.equal(await page.locator('.card .score').getAttribute('aria-label'), 'most pieces 4'); await page.goBack(); await begin.waitFor(); await wait(5300); assert.equal(await low('[data-do=look]'), 'start'); assert.ok(!await page.locator('#board').isVisible());
+  await page.reload(); await begin.waitFor(); assert.equal(await page.evaluate(() => localStorage.minigames), '{"pieces":4}');
 });
 test('minigames: crazy puzzles', async () => {
   const low = async s => (await text(s)).toLowerCase(), all = load('crazy.json'), said = re => page.waitForFunction(r => new RegExp(r, 'i').test(document.querySelector('.say')?.textContent), re.source);
