@@ -34,6 +34,7 @@
   --tool-phone: 58px;   /* the same on a phone, with a word under the icon */
   --tool-icon: 23px;
   --dimmed: .35;        /* buttons that can't be used now */
+  --tabs: 58px;         /* height of the menu at the bottom of a phone */
   --bar: 72px;          /* height of the top bar */
   --page: 1320px;       /* widest page */
   --board-size: 560px;  /* the board until someone drags it to another size */

@@ -444,6 +444,15 @@ test('games: your accuracy in the list after a review, and a review you leave go
   assert.equal((await game.locator('.accuracy').textContent()).replace(/\s+/g, ' '), `${Math.round(+mine)}% accuracy`); await shot('games-accuracy'); await page.reload(); await game.locator('.accuracy').waitFor(); await page.setViewportSize({ width: 390, height: 780 }); await shot('phone-accuracy'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390); await page.setViewportSize({ width: 1280, height: 820 });
 });
 
+test('the menu is at the bottom on a phone and covers nothing', async () => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  for (const h of ['studies', 'games', 'puzzles', 'minigames', 'study-london-system', 'play-london-system', 'stats', 'settings']) {
+    await open('#' + h); await page.waitForTimeout(150); const m = await page.locator('.links').boundingBox(); assert.equal(Math.round(m.y + m.height), 780); assert.ok(m.width >= 370); assert.ok(await page.evaluate(() => { scrollTo(0, 1e6); const top = document.querySelector('.links').getBoundingClientRect().top; return [...document.querySelectorAll('main button, footer a')].filter(e => e.offsetParent && !e.closest('.moves,ul,dialog')).every(e => e.getBoundingClientRect().bottom <= top + 1); }), h); await page.evaluate(() => scrollTo(0, 0)); await shot('tabs-' + h);
+  }
+  await open('#studies'); await page.click('.links a[href="#puzzles"]'); await page.locator('.links a[href="#puzzles"][aria-current]').waitFor(); await page.setViewportSize({ width: 1280, height: 820 }); assert.ok(await page.locator('.links .icon').first().isVisible()); assert.ok((await page.locator('.links').boundingBox()).y < 60); await shot('menu');
+  for (const w of [600, 780, 860]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok((await page.locator('header').boundingBox()).height < 90, String(w)); } await page.setViewportSize({ width: 1280, height: 820 });
+});
+
 test('on a phone nothing zooms, and scrolling still works', async () => {
   const phone = await device({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }), p = await phone.newPage(), scale = () => p.evaluate(() => visualViewport.scale), cdp = await phone.newCDPSession(p);
   const pinch = async () => { const at = d => [{ x: 195 - d, y: 400, id: 0 }, { x: 195 + d, y: 400, id: 1 }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(20) }); for (let d = 30; d < 160; d += 10) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(d) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
