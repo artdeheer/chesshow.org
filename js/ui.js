@@ -123,6 +123,9 @@ export const streaks = (now, best) => `<p class="streak"><span class="score${now
 export const bar = n => `<span class="bar" aria-hidden="true"><i style="width:${n * 100}%"></i></span>`;
 export const CHECK = '<svg viewBox="0 0 24 24"><path d="M6.5 12.500l3.800 3.800 7.200-8"/></svg>'; // on the board when something is solved
 
+// The kinds of puzzles, each on a page of its own.
+export const puzzleModes = now => `<div class="switch modes three" role="group" aria-label="kind of puzzles">${[['puzzles', 'rated'], ['rush', 'time mode'], ['mistakes', 'mistakes']].map(([v, t]) => `<button data-go="#${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+
 /* ---------- messages ---------- */
 let message = '';
 export function say(t = '') { message = t; const m = $('#msg'); if (m) { m.textContent = t; m.hidden = !t; } }

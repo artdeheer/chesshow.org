@@ -1,6 +1,6 @@
 // Putting two versions of what someone reached together, as on a laptop and a phone. Logic without any page code, so that it can be tested in Node.
 // Nothing gets lost: of every part the furthest one stays, and lists are joined. a is this browser, b the account; where neither is further, a wins.
-export const KEYS = ['progress', 'settings', 'puzzles', 'puzzleRating', 'rush', 'minigames', 'own', 'ownGone', 'likes']; // the same as in functions/api
+export const KEYS = ['progress', 'settings', 'puzzles', 'puzzleRating', 'rush', 'missed', 'minigames', 'own', 'ownGone', 'likes']; // the same as in functions/api
 export const SETTINGS = ['user', 'liUser', 'months', 'sel', 'side', 'fav', 'ratingBy', 'ownRating']; // the theme, the sound and the size of the board belong to a device
 
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, arr = x => Array.isArray(x) ? x : [], num = x => typeof x === 'number' && isFinite(x) ? x : 0;
@@ -14,7 +14,7 @@ const HOW = {
     done: each(obj(a).done, obj(b).done, (x, y) => Math.min(num(x), num(y))),
     replies: each(obj(a).replies, obj(b).replies, (x, y) => each(x, y, (p, q) => num(arr(q)[0]) > num(arr(p)[0]) ? q : p)) }),
   settings: (a, b) => { const out = { ...obj(b) }; for (const [k, v] of Object.entries(obj(a))) if (v !== '' && v != null) out[k] = v; for (const k of ['sel', 'side']) out[k] = { ...obj(obj(b)[k]), ...obj(obj(a)[k]) }; if (obj(a).fav || obj(b).fav) out.fav = !obj(a).fav ? b.fav : !obj(b).fav ? a.fav : join(a.fav, b.fav); return out; },
-  puzzles: join, likes: join,
+  puzzles: join, likes: join, missed: (a, b) => ({ done: join(obj(a).done, obj(b).done).slice(-1000), n: Math.max(num(obj(a).n), num(obj(b).n)) }),
   puzzleRating: (a, b) => ({ ...further('solved')(a, b), best: Math.max(num(obj(a).best), num(obj(b).best)) }),
   rush: highest, ownGone: highest,
   minigames: (a, b) => each(a, b, (x, y) => typeof x === 'number' || typeof y === 'number' ? Math.max(num(x), num(y)) : further('total')(x, y)),

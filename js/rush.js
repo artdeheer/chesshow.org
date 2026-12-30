@@ -4,7 +4,7 @@ import { readPuzzle } from './core.js';
 import { puzzleSet } from './remote.js';
 import { LONDON, dataFile, read, rushed, save } from './state.js';
 import { openAnalysis } from './studies.js';
-import { $, addPage, here, show, at, board, toolbar, moveList, backButton, miniBoard, icon, longest } from './ui.js';
+import { $, addPage, here, show, at, board, toolbar, moveList, miniBoard, icon, longest, puzzleModes } from './ui.js';
 import { play } from './sound.js';
 
 export const SECONDS = 60, MISTAKES = 3;
@@ -57,13 +57,13 @@ function results() {
   return `<div class="stack result"><p class="big">${n}</p><p class="${R.record ? 'good' : 'soft'}">${R.record ? 'a new record' : `solved, your record is ${rushed().best}`}</p><button class="go" data-do="again">play again</button></div>
   ${R.done.length ? `<ul class="cards small">${R.done.map(({ p, ok }, i) => `<li><button class="card" data-look="${i}" aria-label="puzzle ${i + 1}, ${ok ? 'solved' : 'wrong'}"${L?.i === i ? ' aria-current="true"' : ''}>${miniBoard(at({ moves: p.moves, ply: p.moves.length }), p.side === 'b')}<span class="${ok ? 'good' : 'err'}">${icon(ok ? 'check' : 'close')}${p.rating || ''}</span></button></li>`).join('')}</ul>` : ''}`;
 }
+const panel = () => !R || R.step === 'loading' ? '<p class="soft">getting puzzles</p>' : R.step === 'none' ? '<p class="soft">no puzzles right now</p><button data-do="again">try again</button>' : R.step === 'ready' ? `<div class="row mid">${longest(rushed().best)}</div>` : '';
 
 addPage('rush', {
   tab: 'puzzles', cur: () => L || P || EMPTY, side: () => (L || P)?.side || 'w', move: answer,
   mine: (g, live) => !L && playing() && live && !P.wait, soon: (g, live) => !L && R?.step === 'run' && P?.wait && !P.over && live ? P.side : null,
   enter(from) { if (!(from === 'study' && L)) prepare(); }, // back from the analysis you still see the same puzzle
   leave(to) { if (R.step === 'run') { finish(); R = null; } else if (to !== 'study') R = { ...R, step: 'left' }; clearInterval(timer); $('#play').hidden = false; },
-  top: () => backButton('puzzles', 'data-go="#puzzles"'),
   above() { // two lines, always, so that the board stays where it is
     if (L) return `<div><p class="say">puzzle ${L.i + 1}, ${R.done[L.i].ok ? 'solved' : 'wrong'}</p><p class="soft">${L.rating ? `rated ${L.rating}` : '&nbsp;'}</p></div>`;
     if (!playing()) return '';
@@ -71,7 +71,7 @@ addPage('rush', {
     <div class="rating"><p class="streak">${crosses()}<span class="score" role="img" aria-label="${right()} solved" title="solved">${icon('check')}${right()}</span></p><p><b id="clock" role="timer"${left() < 1e4 ? ' class="err"' : ''}>${clock()}</b></p></div>`;
   },
   under: () => L ? toolbar({ analyze: '', left: L.ply > L.start ? '' : 'off', right: L.ply < L.moves.length ? '' : 'off' }) + moveList(L, () => '', 'since', L.start) : '',
-  panel: () => !R || R.step === 'loading' ? '<p class="soft">getting puzzles</p>' : R.step === 'none' ? '<p class="soft">no puzzles right now</p><button data-do="again">try again</button>' : R.step === 'done' ? results() : R.step === 'ready' ? `<div class="row mid">${longest(rushed().best)}</div>` : '',
+  panel: () => R?.step === 'done' ? puzzleModes('rush') + results() : panel() + puzzleModes('rush'),
   after() { $('#play').hidden = !L && !playing(); },
   click(d) { if (d.look) look(+d.look); },
   do: { again: prepare, analyze() { if (L) openAnalysis(LONDON, L.moves, L.ply, '#rush'); } },

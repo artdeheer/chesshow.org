@@ -3,7 +3,7 @@ import { Chess, readPuzzle, ratePuzzle } from './core.js';
 import { puzzle } from './remote.js';
 import { LONDON, dataFile, puzzled, read, save } from './state.js';
 import { openAnalysis } from './studies.js';
-import { addPage, here, show, at, board, arrowOf, toolbar, moveList, streaks, icon, CHECK } from './ui.js';
+import { addPage, here, show, at, board, arrowOf, toolbar, moveList, streaks, puzzleModes, CHECK } from './ui.js';
 import { play } from './sound.js';
 
 // { id, moves, ply, start, side, solution, rating, ... }: moves is the whole game up to now, start is where the puzzle begins,
@@ -66,7 +66,7 @@ addPage('puzzles', {
   },
   // analyzing and the next puzzle only come when it's solved; with two hints everyone gets there
   under: () => loading || !P ? toolbar({ hint: loading ? 'wait' : 'off' }, loading ? '' : 'try again') : P.done ? toolbar({ analyze: '', ...steps() }, 'next puzzle') + played() : toolbar({ hint: hinted() === 2 ? 'off' : P.wait ? 'wait' : '', ...steps() }) + played(),
-  panel: () => `<button class="press" data-go="#rush">${icon('rapid')}time mode</button>`,
+  panel: () => puzzleModes('puzzles'),
   key(e) {
     if (e.key === 'Enter' && !e.repeat && !e.target.closest('button,a')) this.do.next(); else if (e.key === 'a') this.do.analyze(); else if (e.key === 'h') this.do.hint();
   },

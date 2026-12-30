@@ -82,7 +82,7 @@ function view() {
   const r = saved(), p = puzzled(), rush = rushed(), g = db.games.filter(x => x.score != null), n = s => g.filter(x => x.score === s).length, all = g.length;
   const names = !cfg.user && !cfg.liUser ? part('chess.com and lichess', [], '<p class="soft">Import your games once and your ratings show here.</p><button class="press fit" data-go="#games">import games</button>') : '';
   return `<h2>stats</h2>${problem ? `<p class="err">${problem}</p>` : ''}${names}${site('chesscom', 'chess.com', cfg.user, r.chesscom)}${site('lichess', 'lichess', cfg.liUser, r.lichess)}
-  ${part('puzzles', [tile(p.rating, 'rating'), tile(p.solved, 'solved'), tile(p.streak, 'streak'), tile(p.best, 'longest streak')])}
+  ${part('puzzles', [tile(p.rating, 'rating'), tile(p.solved, 'solved'), tile(p.streak, 'streak'), tile(p.best, 'longest streak'), tile(read('missed')?.n || 0, 'own mistakes solved')])}
   ${part('time mode', [tile(rush.best, 'record'), tile(rush.solved, 'solved'), tile(rush.runs, rush.runs === 1 ? 'run' : 'runs')])}
   ${part('studies', [tile(studied.reduce((a, x) => a + x.r.n, 0), 'replies in total'), tile(studied.filter(x => x.r.n).length, 'openings practised')], `<ul class="learned">${studied.map(studyRow).join('')}</ul>`)}
   ${part('games', all ? [tile(all, all === 1 ? 'game' : 'games'), tile(n(1), 'won'), tile(n(.5), 'draw'), tile(n(0), 'lost'), tile(Math.round(n(1) / all * 100) + '%', 'win rate')] : [], all ? '' : '<p class="soft">No games imported yet.</p>')}

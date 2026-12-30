@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, ratePuzzle, difficulty, key, Chess, DAY } from '../js/core.js';
+import { missed, toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, ratePuzzle, difficulty, key, Chess, DAY } from '../js/core.js';
 import { daily, graph, period, scale } from '../js/ratings.js';
 import { doneNodes, fromFile, layout, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
 import { FIRST_LINES } from '../data/first-lines.js';
@@ -275,4 +275,12 @@ test('every file has the version that belongs to what is in it (python3 tools/bu
   assert.doesNotMatch(html, /<link rel="(module)?preload"/); assert.match(readFileSync(at('_headers'), 'utf8'), /\n {2}! Link\n/); // no list ahead of the page, see index.html
   for (const page of ['index.html', 'privacy.html', 'terms.html']) for (const [, f, v] of readFileSync(at(page), 'utf8').matchAll(/(?:href|src)="((?:js|css|data|vendor)\/[^"?]+)(?:\?v=(\w+))?"/g)) assert.equal(v, hash(f), page + ' ' + f);
   for (const [, code] of html.matchAll(/<script(?: type="importmap")?>(.*?)<\/script>/gs)) assert.ok(readFileSync(at('_headers'), 'utf8').includes(createHash('sha256').update(code).digest('base64')));
+});
+test('missed moves: one good move, and you played something that cost a lot', () => {
+  const m = ['e4', 'e5', 'Qh5', 'Nc6'], e = (cp, best, second) => [cp, best, second], run = (list, side = 'w') => missed(m, list, side).map(x => [x.ply, x.best]);
+  assert.deepEqual(run([e(400, 'd4', 50), e(0, 'e5', 0), e(0, 'Qh5', 0), e(0, 'Nc6', 0), e(0, null)]), [[0, 'd4']]);
+  assert.deepEqual(run([e(400, 'd4', 380), e(0, 'e5', 0), e(0, 'Qh5', 0), e(0, 'Nc6', 0), e(0, null)]), []); // another move was good too
+  assert.deepEqual(run([e(400, 'd4', 50), e(380, 'e5', 0), e(0, 'Qh5', 0), e(0, 'Nc6', 0), e(0, null)]), []); // what you played was fine
+  assert.deepEqual(run([e(0, 'e4', 0), e(-300, 'c5', 0), e(200, 'Qh5', 0), e(0, 'Nc6', 0), e(0, null)], 'b'), [[1, 'c5']]);
+  assert.deepEqual(run([e(-900, 'd4', -1400), e(-1500, 'e5', 0)]), []); assert.deepEqual(run([e(400, 'd4'), e(0, 'e5')]), []); assert.deepEqual(run([]), []); // lost anyway, an old review, none at all
 });

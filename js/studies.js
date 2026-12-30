@@ -110,7 +110,7 @@ function freeMove(m) {
   A.ply++; show();
 }
 const backTo = () => A?.back ? backButton(`back to ${A.back === '#review' ? 'the game' : isPuzzle() ? 'the puzzle' : 'games'}`, 'data-do="back"') : '';
-const isPuzzle = () => ['#puzzles', '#rush'].includes(A.back);
+const isPuzzle = () => ['#puzzles', '#rush', '#mistakes'].includes(A.back);
 
 const maps = new WeakMap();
 const mapOf = st => { if (!maps.has(st)) maps.set(st, { through: lineIndex(st.lines), tree: lineTree(st.lines), start: sharedStart(st.lines) }); return maps.get(st); };

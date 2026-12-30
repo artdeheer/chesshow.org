@@ -4,6 +4,7 @@ import * as remote from './remote.js';
 import * as engine from './engine.js';
 import { esc, many, LONDON, cfg, saveCfg, save, db, setGames, opening } from './state.js';
 import { $, addPage, here, go, show, step, at, arrowOf, setEval, moveList, say, messageLine, board, icon, iconButton, stepBar } from './ui.js';
+import { goThrough, keepReview, reviewed } from './reviewing.js';
 import { openAnalysis } from './studies.js';
 import { peopleOpen, peopleButton, peopleBox, togglePeople, loadPeople } from './people.js';
 
@@ -21,8 +22,8 @@ const searchField = (id, v, label) => v == null ? '' : `<input id="${id}" type="
 // Your accuracy in a game that was reviewed, from the saved review.
 const accs = {};
 function accuracy(g) {
-  const e = db.reviews[g.id]; if (!e || e.length <= g.moves.length) return null;
-  try { return accs[g.id] ??= judged({ evals: e, moves: g.moves })[g.side].acc; } catch { return null; }
+  if (!reviewed(g)) return null;
+  try { return accs[g.id] ??= judged({ evals: db.reviews[g.id], moves: g.moves })[g.side].acc; } catch { return null; }
 }
 function gameRows() {
   const hits = db.games.map((g, i) => [g, i]).filter(([g]) => !findGame || has(findGame, g.opp, g.op, date(g.t), resultOf(g), g.speed));
@@ -66,16 +67,10 @@ let R = null; // { g, moves, ply, evals, r }
 let openKinds = false;
 const judged = q => review(q.evals, q.moves, opening(q.moves).book);
 function openGame(g) { engine.stop(); R = { g, moves: g.moves, ply: g.moves.length, evals: db.reviews[g.id] || [], r: null }; if (R.evals.length > g.moves.length) { R.r = judged(R); R.ply = 0; } go('#review'); }
-// One short search per position, on a few engines at once. What's found is kept in order, so a review you leave goes on where it was.
 async function runReview() {
-  const q = R; if (q.r) return; q.stop?.abort(); const { signal } = q.stop = new AbortController();
-  const g = new Chess(), fens = [g.fen()], ready = {}; q.moves.forEach(m => { g.move(m); fens.push(g.fen()); });
-  const last = new Chess(fens.at(-1)); if (last.isGameOver()) ready[fens.length - 1] = [last.isCheckmate() ? (last.turn() === 'w' ? -10000 : 10000) : 0, null];
-  const first = q.evals.length, todo = fens.slice(first, ready[fens.length - 1] ? -1 : undefined);
-  const count = () => { while (ready[q.evals.length]) q.evals.push(ready[q.evals.length]); const n = first + Object.keys(ready).length, b = $('#prog'); if (b) { b.value = n; $('#pn').textContent = `move ${Math.min(Math.ceil(n / 2), Math.ceil(q.moves.length / 2))} of ${Math.ceil(q.moves.length / 2)}`; } };
-  try { await engine.all(todo, { ms: 300, lines: 2, depth: 18, signal, found(i, t) { ready[first + i] = [t[0][0], t[0][1][0], t[1]?.[0] ?? null]; count(); } }); } catch { q.fail = true; return R === q && show(); }
-  if (R !== q || signal.aborted) return; count();
-  q.r = judged(q); q.ply = 0; db.reviews[q.g.id] = q.evals; for (const k of Object.keys(db.reviews).slice(0, -150)) delete db.reviews[k]; save('reviews', db.reviews);
+  const q = R; if (q.r) return; q.stop?.abort(); const { signal } = q.stop = new AbortController(), half = n => Math.ceil(n / 2);
+  try { if (!await goThrough(q.moves, q.evals, signal, n => { const b = R === q && $('#prog'); if (b) { b.value = n; $('#pn').textContent = `move ${Math.min(half(n), half(q.moves.length))} of ${half(q.moves.length)}`; } })) return; } catch { q.fail = true; return R === q && show(); }
+  keepReview(q.g, q.evals); if (R !== q) return; q.r = judged(q); q.ply = 0;
   if (here().name === 'review') show();
 }
 const leaveGame = m => openAnalysis(LONDON, [...R.moves.slice(0, R.ply), m.san], R.ply + 1, '#review');

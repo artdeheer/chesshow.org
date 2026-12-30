@@ -6,7 +6,7 @@
 //   GET  /api/export               everything we have about you, as a file
 // Google needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the settings of the Pages project; without them it isn't offered.
 const DAY = 864e5, STAY = 90 * DAY, MAX = 900000, COOKIE = '__Host-session', FLOW = '__Host-login';
-const KEYS = ['progress', 'settings', 'puzzles', 'puzzleRating', 'rush', 'minigames', 'own', 'ownGone', 'likes']; // the same as in js/sync.js
+const KEYS = ['progress', 'settings', 'puzzles', 'puzzleRating', 'rush', 'missed', 'minigames', 'own', 'ownGone', 'likes']; // the same as in js/sync.js
 const HEAD = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 
 const answer = (data, status = 200, more = {}) => new Response(JSON.stringify(data), { status, headers: { ...HEAD, 'content-type': 'application/json', ...more } });

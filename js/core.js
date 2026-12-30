@@ -212,6 +212,16 @@ export function review(evals, moves, book = 0) {
   return { moves: out, w: side(0), b: side(1) };
 }
 
+// The moments in a game where you had one good move and played something that cost a lot. Looks only at what review() gets, so it's quick.
+export function missed(moves, evals, side) {
+  const mine = cp => side === 'w' ? winPct(cp) : 100 - winPct(cp), out = [];
+  moves.forEach((san, ply) => {
+    const [cp, best, second] = evals[ply] || [], after = evals[ply + 1]?.[0]; if ((ply % 2 ? 'b' : 'w') !== side || !best || best === san || typeof second !== 'number' || after == null || /=[RBN]/.test(best)) return;
+    const loss = mine(cp) - mine(after); if (mine(cp) >= 30 && loss >= 10 && mine(cp) - mine(second) >= 10) out.push({ ply, san, best, loss });
+  });
+  return out;
+}
+
 /* ---------- puzzles ---------- */
 // game: the moves before the puzzle, as text. uci: your moves and the replies, like e2e4. Returns null if anything is wrong with it.
 export function readPuzzle(game, uci) {
