@@ -54,3 +54,6 @@ account.open();
 if (remote.auth() && !cfg.liUser) { cfg.liUser = remote.auth().name; saveCfg(); }
 navigated();
 if (document.body.classList.contains('hello')) hello();
+
+// Safari on a phone can still pinch where it doesn't follow touch-action.
+if (matchMedia('(pointer:coarse)').matches) document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });

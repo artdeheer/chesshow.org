@@ -18,12 +18,19 @@ const player = (name, elo) => `<span class="name" title="${esc(name)}">${esc(nam
 const has = (q, ...texts) => texts.some(t => String(t || '').toLowerCase().includes(q.trim().toLowerCase()));
 const searchField = (id, v, label) => v == null ? '' : `<input id="${id}" type="search" autocomplete="off" aria-label="${label}" placeholder="${label}" value="${esc(v)}">`;
 
+// Your accuracy in a game that was reviewed, from the saved review.
+const accs = {};
+function accuracy(g) {
+  const e = db.reviews[g.id]; if (!e || e.length <= g.moves.length) return null;
+  try { return accs[g.id] ??= judged({ evals: e, moves: g.moves })[g.side].acc; } catch { return null; }
+}
 function gameRows() {
   const hits = db.games.map((g, i) => [g, i]).filter(([g]) => !findGame || has(findGame, g.opp, g.op, date(g.t), resultOf(g), g.speed));
   if (!hits.length) return '<p class="soft">No games found.</p>';
   return `<ul>${hits.slice(0, shownGames).map(([g, i]) => {
     const two = [player('you', g.mine), player(g.opp, g.elo)]; if (g.side === 'b') two.reverse(); // White on top, as on chess.com
-    return `<li><button class="game" data-game="${i}"><span class="speed" title="${esc(g.speed || '')}">${icon(g.speed)}</span><span class="two-players"><span class="pl w">${two[0]}</span><span class="pl b">${two[1]}</span></span><span class="what"><span>${esc(g.op || '')}</span><small>${date(g.t)}</small></span>${resultIcon(g)}</button></li>`;
+    const acc = accuracy(g);
+    return `<li><button class="game" data-game="${i}"><span class="speed" title="${esc(g.speed || '')}">${icon(g.speed)}</span><span class="two-players"><span class="pl w">${two[0]}</span><span class="pl b">${two[1]}</span></span><span class="what"><span>${esc(g.op || '')}</span><small>${date(g.t)}${acc == null ? '' : ` <b class="accuracy">${Math.round(acc)}%<span> accuracy</span></b>`}</small></span>${resultIcon(g)}</button></li>`;
   }).join('')}</ul>${hits.length > shownGames ? '<button class="bare" data-do="more">show more</button>' : ''}`;
 }
 function openingRows() {
@@ -58,20 +65,17 @@ function nameOpenings(list) { const todo = list.filter(g => g.op == null); todo.
 let R = null; // { g, moves, ply, evals, r }
 let openKinds = false;
 const judged = q => review(q.evals, q.moves, opening(q.moves).book);
-function openGame(g) { engine.stop(); R = { g, moves: g.moves, ply: g.moves.length, evals: db.reviews[g.id] || [], r: null, run: 0 }; if (R.evals.length > g.moves.length) { R.r = judged(R); R.ply = 0; } go('#review'); }
-// One short search per position, so a normal game takes about half a minute.
+function openGame(g) { engine.stop(); R = { g, moves: g.moves, ply: g.moves.length, evals: db.reviews[g.id] || [], r: null }; if (R.evals.length > g.moves.length) { R.r = judged(R); R.ply = 0; } go('#review'); }
+// One short search per position, on a few engines at once. What's found is kept in order, so a review you leave goes on where it was.
 async function runReview() {
-  const q = R, id = ++q.run; if (q.r) return;
-  const g = new Chess(), fens = [g.fen()]; q.moves.forEach(m => { g.move(m); fens.push(g.fen()); });
-  try {
-    for (let i = q.evals.length; i < fens.length; i++) {
-      const p = new Chess(fens[i]);
-      if (p.isGameOver()) q.evals[i] = [p.isCheckmate() ? (p.turn() === 'w' ? -10000 : 10000) : 0, null];
-      else { const t = await engine.analyse(fens[i], { ms: 300, lines: 2 }); if (R !== q || q.run !== id || !t) return; q.evals[i] = [t[0][0], t[0][1][0], t[1]?.[0] ?? null]; }
-      const b = $('#prog'); if (b) { b.value = i + 1; $('#pn').textContent = `move ${Math.ceil(i / 2)} of ${Math.ceil(q.moves.length / 2)}`; }
-    }
-  } catch { q.fail = true; return show(); }
-  q.r = judged(q); q.ply = 0; db.reviews[q.g.id] = q.evals; for (const k of Object.keys(db.reviews).slice(0, -40)) delete db.reviews[k]; save('reviews', db.reviews);
+  const q = R; if (q.r) return; q.stop?.abort(); const { signal } = q.stop = new AbortController();
+  const g = new Chess(), fens = [g.fen()], ready = {}; q.moves.forEach(m => { g.move(m); fens.push(g.fen()); });
+  const last = new Chess(fens.at(-1)); if (last.isGameOver()) ready[fens.length - 1] = [last.isCheckmate() ? (last.turn() === 'w' ? -10000 : 10000) : 0, null];
+  const first = q.evals.length, todo = fens.slice(first, ready[fens.length - 1] ? -1 : undefined);
+  const count = () => { while (ready[q.evals.length]) q.evals.push(ready[q.evals.length]); const n = first + Object.keys(ready).length, b = $('#prog'); if (b) { b.value = n; $('#pn').textContent = `move ${Math.min(Math.ceil(n / 2), Math.ceil(q.moves.length / 2))} of ${Math.ceil(q.moves.length / 2)}`; } };
+  try { await engine.all(todo, { ms: 300, lines: 2, depth: 18, signal, found(i, t) { ready[first + i] = [t[0][0], t[0][1][0], t[1]?.[0] ?? null]; count(); } }); } catch { q.fail = true; return R === q && show(); }
+  if (R !== q || signal.aborted) return; count();
+  q.r = judged(q); q.ply = 0; db.reviews[q.g.id] = q.evals; for (const k of Object.keys(db.reviews).slice(0, -150)) delete db.reviews[k]; save('reviews', db.reviews);
   if (here().name === 'review') show();
 }
 const leaveGame = m => openAnalysis(LONDON, [...R.moves.slice(0, R.ply), m.san], R.ply + 1, '#review');
@@ -174,7 +178,7 @@ addPage('review', {
     const fen = at(R, R.ply - 1).fen(), arrow = (san, kind) => ({ ...arrowOf(fen, san), cls: 'k ' + kind });
     return [...(tip(m) ? [arrow(m.best, 'best')] : []), arrow(m.san, m.kind)];
   },
-  enter() { if (!R.r) runReview(); }, leave() { R.run++; engine.stop(); },
+  enter() { if (!R.r) runReview(); }, leave() { R.stop?.abort(); engine.stop(); },
   do: {
     moment() { R.kind = null; jump(x => isKey(x.kind)) || show(); },
     nextKind() { jump(x => x.kind === R.kind); },

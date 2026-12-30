@@ -57,7 +57,7 @@ function picture(x) {
 }
 function card(id) {
   const st = study(id), n = prog.share(mainLines(st));
-  return `<li><button class="card${tint(st)}" data-open="${id}">${picture(st)}<b>${esc(st.t)}</b>${bar(n)}</button></li>`;
+  return `<li><button class="card${tint(st)}" data-open="${id}">${picture(st)}<b>${esc(st.t)}</b>${bar(n)}<span class="far" title="how far you are">${Math.floor(n * 100 + 1e-9)}%</span></button></li>`;
 }
 const win = $('#openings-window');
 let query = '', sort = 'usual', only = false; // sort: 'usual' (the openings with the most variations first) or 'liked'

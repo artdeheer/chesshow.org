@@ -76,13 +76,13 @@ test.before(async () => {
     if (u.includes('accounts.google.com')) { const q = new URL(u).searchParams; nonce = q.get('nonce'); return r.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(q.get('redirect_uri') + '?code=abc&state=' + q.get('state'))})</script>` }); }
     return r.abort();
   });
-  device = async () => { const c = await browser.newContext({ viewport: { width: 1280, height: 820 } }); await fakes(c); return c; }; ctx = await device();
+  device = async (o = { viewport: { width: 1280, height: 820 } }) => { const c = await browser.newContext(o); await fakes(c); return c; }; ctx = await device();
   page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && m.location().url.startsWith(base)) errors.push(m.text()); });
 });
 test.after(async () => { await browser?.close(); server.close(); });
 
 test('studies: the London on a card, and its page is an analysis board', async () => {
-  await open(''); await shot('studies'); assert.equal(await page.locator('.card').count(), 2); assert.match(await text('.card >> nth=0'), /^london system$/i); assert.equal(await page.locator('.mini svg').count(), 32);
+  await open(''); await shot('studies'); assert.equal(await page.locator('.card').count(), 2); assert.match(await text('.card >> nth=0'), /^london system\s+0%$/i); assert.equal(await page.locator('.mini svg').count(), 32);
   await page.click('[data-open]'); await page.waitForFunction(() => document.querySelector('#eng')?.textContent.startsWith('best'));
   assert.match(await page.getAttribute('#eval', 'aria-label'), /equal|ahead/); assert.ok(await page.locator('.ln').count() > 20); await shot('study');
   await page.click('[data-step="-999"]'); await square('e2'); await square('e4'); assert.match(await text('#under'), /e4/);
@@ -412,12 +412,12 @@ test('account: logging in, a second device, working offline, logging out and del
   await page.goto(base + '?login=taken#account'); await page.locator('#msg', { hasText: 'another account' }).waitFor(); assert.equal(new URL(page.url()).search, '');
 });
 test('while the site loads you see the page in outline', async () => {
-  let go; const held = new Promise(r => { go = r; }); await page.route('**/data/openings.json', async r => { await held; await r.continue().catch(() => {}); });
+  let go; const held = new Promise(r => { go = r; }); await page.route('**/data/openings.json*', async r => { await held; await r.continue().catch(() => {}); });
   for (const [h, view, board] of [['studies', 'studies', false], ['study-london-system', 'study', true], ['puzzles', 'puzzles', true], ['stats', 'stats', false]]) {
     await page.goto('about:blank'); await page.goto(base + '#' + h, { waitUntil: 'commit' }); await page.locator('.ph').first().waitFor(); assert.equal(await page.evaluate(() => document.body.dataset.view), view); assert.equal(await page.locator('#board').isVisible(), board); await shot('loading-' + view);
   }
   go(); await page.locator('.tile').first().waitFor(); assert.equal(await page.locator('.ph, body.loading').count(), 0);
-  await page.unroute('**/data/openings.json');   await open('#study-london-system'); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await page.locator('.ph').count(), 0);
+  await page.unroute('**/data/openings.json*');   await open('#study-london-system'); await page.reload(); await page.locator('#eng').waitFor(); assert.equal(await page.locator('.ph').count(), 0);
   const listed = await page.locator('link[rel=modulepreload]').evaluateAll(l => l.map(e => e.getAttribute('href')).filter(h => h.startsWith('js/')).map(h => h.split('?')[0]).sort()); assert.deepEqual(listed, readdirSync(join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).sort()); // a new file belongs in index.html too
 });
 test('the headers fit the small scripts in index.html', () => {
@@ -435,4 +435,24 @@ test('nothing sticks out on a phone, and no script errors', async () => {
   await open('#play-london-system'); await myTurn(); await shot('phone-play-light');
   await page.setViewportSize({ width: 390, height: 1100 }); await open('#games'); await page.locator('[data-game]', { hasText: 'Foe2' }).click(); await page.locator('[data-do=moment]').waitFor({ timeout: 60000 }); await shot('phone-review'); assert.match(await text('#above'), /Foe2/); assert.match(await text('#under'), /you/); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   assert.deepEqual(errors, []);
+});
+
+test('games: your accuracy in the list after a review, and a review you leave goes on', async () => {
+  await page.setViewportSize({ width: 1280, height: 820 }); await page.evaluate(() => localStorage.removeItem('reviews')); await open('#games'); await page.reload(); await page.locator('[data-game]').first().waitFor(); assert.equal(await page.locator('.accuracy').count(), 0);
+  const game = page.locator('[data-game]', { hasText: 'Foe2' }); await game.click(); await page.waitForFunction(() => document.querySelector('#prog')?.value > 1); await page.click('[data-go="#games"]'); await game.waitFor(); assert.equal(await page.locator('.accuracy').count(), 0);
+  await game.click(); await page.locator('[data-do=moment]').waitFor({ timeout: 60000 }); const mine = await page.locator('.acc strong').first().textContent(); await page.click('[data-go="#games"]');
+  assert.equal((await game.locator('.accuracy').textContent()).replace(/\s+/g, ' '), `${Math.round(+mine)}% accuracy`); await shot('games-accuracy'); await page.reload(); await game.locator('.accuracy').waitFor(); await page.setViewportSize({ width: 390, height: 780 }); await shot('phone-accuracy'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390); await page.setViewportSize({ width: 1280, height: 820 });
+});
+
+test('on a phone nothing zooms, and scrolling still works', async () => {
+  const phone = await device({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }), p = await phone.newPage(), scale = () => p.evaluate(() => visualViewport.scale), cdp = await phone.newCDPSession(p);
+  const pinch = async () => { const at = d => [{ x: 195 - d, y: 400, id: 0 }, { x: 195 + d, y: 400, id: 1 }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(20) }); for (let d = 30; d < 160; d += 10) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(d) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  for (const h of ['studies', 'study-london-system', 'puzzles', 'settings', 'games']) {
+    await p.goto(base + '#' + h); await p.reload(); await p.waitForFunction(() => !document.body.classList.contains('loading'));
+    for (const y of [200, 600]) { await p.touchscreen.tap(195, y); await p.touchscreen.tap(195, y); } await p.keyboard.press('Escape'); await pinch(); await p.waitForTimeout(300);
+    assert.equal(await scale(), 1, h); assert.ok(await p.evaluate(() => [...document.querySelectorAll('input,select,textarea')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 16)), h);
+  }
+  await p.goto(base + '#settings'); await p.reload(); await p.waitForFunction(() => !document.body.classList.contains('loading'));
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 195, y }] : [] }); await touch('touchStart', 600); for (let y = 590; y >= 400; y -= 10) { await touch('touchMove', y); await p.waitForTimeout(16); } await touch('touchEnd'); await p.waitForTimeout(300);
+  assert.ok(await p.evaluate(() => scrollY) > 100); await phone.close();
 });

@@ -116,7 +116,7 @@ export const info = (label, text) => `<span class="info"><button type="button" a
 export const miniBoard = (chess, flipped) => `<span class="mini" aria-hidden="true">${chess.board().flat().filter(Boolean).map(p => { const x = 'abcdefgh'.indexOf(p.square[0]), y = 8 - p.square[1];
   return `<svg viewBox="0 0 45 45" style="left:${(flipped ? 7 - x : x) * 12.5}%;top:${(flipped ? 7 - y : y) * 12.5}%">${PIECES[p.color + p.type]}</svg>`; }).join('')}</span>`;
 // A flame with your streak now, and a trophy with the longest one.
-export const longest = n => `<span class="score" role="img" aria-label="longest streak ${n}" title="longest streak">${icon('trophy')}${n}</span>`;
+export const longest = n => `<span class="score won" role="img" aria-label="longest streak ${n}" title="longest streak">${icon('trophy')}${n}</span>`;
 export const streaks = (now, best) => `<p class="streak"><span class="score${now ? ' hot' : ''}" role="img" aria-label="streak ${now}" title="streak">${icon('flame')}${now}</span>${longest(best)}</p>`;
 // How much you've learned of something, n from 0 to 1.
 export const bar = n => `<span class="bar" aria-hidden="true"><i style="width:${n * 100}%"></i></span>`;

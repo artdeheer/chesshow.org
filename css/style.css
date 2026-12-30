@@ -1,5 +1,5 @@
 /* Layout and components. Colours, fonts and sizes come from theme.css. */
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:pan-x pan-y} /* on a phone you scroll, but never zoom: no double tap, no pinch */
 [hidden]{display:none!important}
 html{scrollbar-gutter:stable}
 body{margin:0;min-height:100dvh;background:var(--bg);color:var(--text);font:var(--size)/1.55 var(--font);overflow-x:clip}
@@ -164,7 +164,7 @@ button.card:hover{background:var(--bg-alt);color:var(--accent);transform:transla
 [data-view=minigames] main{max-width:var(--page-text)}[data-view=minigames] #play,[data-view^=minigame-] #eval{display:none}
 [data-view^=minigame-] #play{width:100%;max-width:clamp(300px,calc(100dvh - 384px),var(--board-size));margin:auto}[data-view^=minigame-] #stage{grid-template-columns:minmax(0,1fr)}
 [data-view^=minigame-] #top{width:100%;max-width:620px;margin:auto}[data-view^=minigame-] #panel{justify-items:center;text-align:center;gap:16px;min-height:200px}
-#count,#ask,#told{font-size:var(--size-big)}#ask{outline:none}.streak{display:flex;gap:28px;font-size:var(--size-big)}.score{display:flex;align-items:center;gap:8px;color:var(--text)}.score .icon{width:26px;height:26px;color:var(--text-soft)}.score.hot .icon{color:var(--accent)}.score.hot path{transform-origin:12px 20px;animation:flame 1.7s ease-in-out infinite}@keyframes flame{25%{transform:scale(1.03,.96) skewX(-2deg)}50%{transform:scale(.97,1.06) skewX(2.5deg)}75%{transform:scale(1.01,1.02) skewX(-1deg)}}.card .score{color:var(--text);font-size:var(--size)}.card .score svg{width:20px;height:20px;margin:0}
+#count,#ask,#told{font-size:var(--size-big)}#ask{outline:none}.streak{display:flex;gap:28px;font-size:var(--size-big)}.score{display:flex;align-items:center;gap:8px;color:var(--text)}.score .icon{width:26px;height:26px;color:var(--text-soft)}:is(.score.hot,.score.won) .icon{color:var(--accent)}.score.hot path{transform-origin:12px 20px;animation:flame 1.7s ease-in-out infinite}@keyframes flame{25%{transform:scale(1.03,.96) skewX(-2deg)}50%{transform:scale(.97,1.06) skewX(2.5deg)}75%{transform:scale(1.01,1.02) skewX(-1deg)}}.card .score{color:var(--text);font-size:var(--size)}.card .score svg{width:20px;height:20px;margin:0}
 /* the pieces stand on the colour of a square, so that the black ones show in the dark theme too */
 .choices{display:grid;grid-template-columns:repeat(7,minmax(0,56px));gap:6px}.choices button{padding:0;aspect-ratio:1;background:var(--square-dark)}.choices button:hover{background:var(--square-light)}.choices svg{width:88%;display:block}
 .choices .none{grid-area:1/7/3/8;aspect-ratio:auto;font-size:var(--size-tiny);background:var(--bg-alt)}.choices .none:hover{background:var(--text)}
@@ -283,3 +283,7 @@ button.tile{justify-items:start;justify-content:start;min-height:0;text-align:le
 /* under the first page only; Google wants to see there what the site is, with a link to the privacy page */
 footer{max-width:var(--page-text);margin:auto;padding:24px;color:var(--text-soft);font-size:var(--size-small)}footer p{margin:0 0 6px}footer a{color:inherit}footer a:hover{color:var(--text)}body[data-view]:not([data-view=studies]) footer{display:none}
 @media(max-width:560px){footer{padding-inline:14px}}
+/* an iPhone zooms in on a text field with letters under 16px */
+@media(pointer:coarse){input,select,textarea{font-size:max(var(--size),16px)!important}}
+.accuracy{margin-left:6px;color:var(--accent);font-weight:var(--weight-strong)}.accuracy span{font-weight:400}@media(max-width:560px){.accuracy span{display:none}}
+.head .press:hover{background:var(--bg);color:var(--accent)}
