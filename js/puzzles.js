@@ -3,6 +3,7 @@ import { Chess, readPuzzle, ratePuzzle } from './core.js';
 import { puzzle } from './remote.js';
 import { LONDON, dataFile, puzzled, read, save } from './state.js';
 import { openAnalysis } from './studies.js';
+import { dayRatings } from './ratings.js';
 import { addPage, here, show, at, board, arrowOf, toolbar, moveList, streaks, puzzleModes, CHECK } from './ui.js';
 import { play } from './sound.js';
 
@@ -31,7 +32,7 @@ const want = () => P.solution[P.moves.length - P.start];
 function solved() {
   P.done = true; play('solved'); board.celebrate(lastMove().to);
   const me = puzzled(), streak = P.score === 1 ? me.streak + 1 : 0, rating = P.rating ? ratePuzzle(me.rating, P.rating, P.score, me.n) : me.rating, n = me.n + !!P.rating;
-  if (streak) P.lit = Date.now(); P.gained = rating - me.rating; save('puzzleRating', { ...(n ? { rating } : {}), n, streak, best: Math.max(streak, me.best), solved: me.solved + 1 });
+  if (streak) P.lit = Date.now(); P.gained = rating - me.rating; save('puzzleRating', { ...(n ? { rating } : {}), n, streak, days: P.rating ? dayRatings(read('puzzleRating')?.days, me.rating, rating) : read('puzzleRating')?.days || [], best: Math.max(streak, me.best), solved: me.solved + 1 });
   if (P.own) save('puzzles', [...new Set([...read('puzzles') || [], P.id])]);
 }
 function answer(m) {

@@ -6,6 +6,9 @@ export const start = (span, now = today()) => span === 'all' ? -Infinity : now -
 // The rating at the end of each day, from { t, rating } in any order.
 export const daily = list => [...new Map(list.sort((a, b) => a.t - b.t).map(x => [today(x.t), x.rating]))];
 
+// Your puzzle rating at the end of each day, with today's added. It starts with what it was before, so there's a line from the first day on.
+export const dayRatings = (days, before, after, now = today()) => [...(Array.isArray(days) && days.length ? days : [[now - 1, before]]).filter(d => d[0] !== now), [now, after]].slice(-3000);
+
 // Between the points nothing was played, so the rating stayed what it was: the line starts at the left edge and ends today where that's known.
 export function period(points, span, current, now = today()) {
   const from = start(span, now), before = points.findLast(p => p[0] < from), out = points.filter(p => p[0] >= from && p[0] <= now);

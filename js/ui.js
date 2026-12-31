@@ -19,6 +19,7 @@
 //   do: { name() }                   buttons with data-do="name"
 //   click(data, st), input(el), change(el, st), submit(el), key(event)
 import { Board } from './board.js';
+import { play } from './sound.js';
 import { PIECES } from './pieces.js';
 import { Chess, winPct, evalText } from './core.js';
 import { esc, byId, study, cfg, saveCfg } from './state.js';
@@ -40,7 +41,7 @@ export const go = h => { location.hash === h ? show() : location.hash = h; };
 export const at = (c, p = c.ply) => { const g = new Chess(c.fen); c.moves.slice(0, p).forEach(m => g.move(m)); return g; };
 export const arrowOf = (fen, san) => { const m = new Chess(fen).move(san); return { from: m.from, to: m.to }; };
 export const board = new Board($('#board'), m => page().move?.(m));
-board.toQueen = () => !!cfg.queen && !page().choose; // choose: a page where the piece you take can be the point
+board.heard = play; board.toQueen = () => !!cfg.queen && !page().choose; // choose: a page where the piece you take can be the point
 board.onDraw = l => { const p = page(), c = p.cur?.(); if (p.drew && c) p.drew(l, at(c)); };
 // The corner of the board changes its size on every page; it's remembered, and never gets taller than the window.
 const setSize = px => { px ? document.documentElement.style.setProperty('--board-size', px + 'px') : document.documentElement.style.removeProperty('--board-size'); };
@@ -125,7 +126,11 @@ export const bar = n => `<span class="bar" aria-hidden="true"><i style="width:${
 export const CHECK = '<svg viewBox="0 0 24 24"><path d="M6.5 12.500l3.800 3.800 7.200-8"/></svg>'; // on the board when something is solved
 
 // The kinds of puzzles, each on a page of its own.
-export const puzzleModes = now => `<div class="switch modes three" role="group" aria-label="kind of puzzles">${[['puzzles', 'rated'], ['rush', 'time mode'], ['mistakes', 'mistakes']].map(([v, t]) => `<button data-go="#${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+const MODES = { puzzles: 'rated', rush: 'time mode', mistakes: 'mistakes' }; let modesOpen = false; // open also stays open when the page is drawn again
+export const puzzleModes = (now, down) => `<details class="menu${down ? ' down' : ''}"${modesOpen ? ' open' : ''}><summary aria-label="kind of puzzles: ${MODES[now]}">${MODES[now]}</summary><div>${Object.entries(MODES).map(([v, t]) => `<button data-go="#${v}"${v === now ? ' aria-current="true"' : ''}>${t}</button>`).join('')}</div></details>`;
+document.addEventListener('toggle', e => { if (e.target.matches?.('.menu')) modesOpen = e.target.open; }, true);
+const shut = () => { modesOpen = false; $('.menu[open]')?.removeAttribute('open'); };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.menu')) shut(); }); document.addEventListener('click', e => { if (e.target.closest('.menu button')) shut(); }, true); document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 
 /* ---------- messages ---------- */
 let message = '';

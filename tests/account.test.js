@@ -96,3 +96,7 @@ test('two versions together: anything odd doesn\'t break it', () => {
 test('www goes to the address without it, because Google and Lichess only know that one', async () => {
   const r = await api(new Request('https://www.x.nl/api/login/google?back=stats'), setup()); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), 'https://x.nl/api/login/google?back=stats');
 });
+test('puzzle ratings of two devices become one graph', () => {
+  const a = { puzzleRating: { solved: 9, rating: 1600, days: [[1, 1500], [3, 1600]] } }, b = { puzzleRating: { solved: 4, rating: 1550, days: [[2, 1520], [3, 1550]] } }, want = [[1, 1500], [2, 1520], [3, 1600]];
+  assert.deepEqual(merge(a, b).puzzleRating.days, want); assert.deepEqual(merge(b, a).puzzleRating.days, want);
+});

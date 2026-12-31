@@ -16,8 +16,9 @@ async function refresh() {
   if (here().name === 'stats') show();
 }
 const tile = (n, t) => `<div class="tile"><b>${n}</b><small>${esc(t)}</small></div>`;
+const press = (id, k, v) => `<button class="tile" data-rating="${id}" data-kind="${k}" aria-pressed="${G?.site === id && G.kind === k}"><b>${v}</b><small>${k}</small></button>`; // with a graph behind it
 const part = (t, tiles, extra = '') => `<section class="stack"><h3>${t}</h3>${tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : ''}${extra}</section>`;
-const site = (id, t, user, r) => !user ? '' : part(`${t} <span>${esc(user)}</span>`, Object.entries(r || {}).map(([k, v]) => `<button class="tile" data-rating="${id}" data-kind="${k}" aria-pressed="${G?.site === id && G.kind === k}"><b>${v}</b><small>${k}</small></button>`), r && Object.keys(r).length ? G?.site === id && r[G.kind] ? graphHtml() : '' : `<p class="soft">${busy ? 'getting your ratings' : 'no ratings yet'}</p>`);
+const site = (id, t, user, r) => !user ? '' : part(`${t} <span>${esc(user)}</span>`, Object.entries(r || {}).map(([k, v]) => press(id, k, v)), r && Object.keys(r).length ? G?.site === id && r[G.kind] ? graphHtml() : '' : `<p class="soft">${busy ? 'getting your ratings' : 'no ratings yet'}</p>`);
 // One study: how many replies you gave. It folds out to show the same for every line.
 const replies = n => many(n, 'reply', 'replies');
 function studyRow({ s, r }) {
@@ -32,7 +33,7 @@ let G = null, span = '90', li = null, com = null, working = false, gone = '', sp
 const lower = s => (s || '').trim().toLowerCase(), old = x => !x || Date.now() - x.t > HOUR;
 const monthStart = m => { const [y, n] = m.split('/').map(Number); return [Date.UTC(y, n - 1) / DAY, Date.UTC(y, n) / DAY]; };
 function next() { // what still has to be asked for this graph, or null
-  if (!G || here().name !== 'stats') return null;
+  if (!G || G.site === 'puzzles' || here().name !== 'stats') return null;
   if (G.site === 'lichess') return li?.user === lower(cfg.liUser) && !old(li) ? null : { t: 'your ratings', async do() { const user = lower(cfg.liUser); li = { user, t: Date.now(), kinds: await remote.lichessHistory(user) }; } };
   const user = lower(cfg.user);
   if (com?.user !== user || old(com)) return { t: 'your ratings', async do() { const list = await remote.chessComMonths(user), h = read('history'); com = { user, t: Date.now(), list: list.sort().reverse(), months: h?.user === user ? { ...h.months } : {} }; } };
@@ -48,17 +49,17 @@ async function load() {
   for (let n; n = next();) { working = n.t; draw(); try { await n.do(); } catch { gone = `Couldn't get ${G?.site === 'lichess' ? 'your ratings from Lichess' : 'everything from chess.com'}. Try again in a minute.`; break; } }
   working = false; draw();
 }
-const points = () => G.site === 'lichess' ? li?.user === lower(cfg.liUser) && li.kinds[G.kind] || [] : com?.user === lower(cfg.user) ? com.list.toReversed().flatMap(m => com.months[m]?.[G.kind] || []) : [];
+const points = () => G.site === 'puzzles' ? read('puzzleRating')?.days || [] : G.site === 'lichess' ? li?.user === lower(cfg.liUser) && li.kinds[G.kind] || [] : com?.user === lower(cfg.user) ? com.list.toReversed().flatMap(m => com.months[m]?.[G.kind] || []) : [];
 const said = () => spots.length ? `<b>${signed(spots.at(-1)[2] - spots[0][2])}</b> <small>${span === 'all' || spots[0][0] > 0 ? 'since ' + spots[0][3] : SPANS[span][1]}</small>` : '&nbsp;';
 function plot() {
-  const p = period(points(), span, saved()[G.site]?.[G.kind]); if (!p.length) { spots = []; return `<p class="soft">${working ? '' : gone ? '' : 'no games in this period'}</p>`; }
+  const p = period(points(), span, G.site === 'puzzles' ? puzzled().rating : saved()[G.site]?.[G.kind]); if (!p.length) { spots = []; return `<p class="soft">${working ? '' : gone ? '' : 'no games in this period'}</p>`; }
   const g = graph(p, span); spots = g.spots; return g.html;
 }
 const note = () => gone ? `<span class="err">${gone}</span>` : working ? `getting ${working}` : '';
 function graphHtml() {
   const html = plot(); return `<div class="history"><div class="joined" role="group" aria-label="period">${Object.entries(SPANS).map(([k, [t]]) => `<button data-span="${k}" aria-pressed="${k === span}">${t}</button>`).join('')}</div>
   <div class="read"><p id="read" aria-live="polite">${said()}</p><small id="readNote">${note()}</small></div>
-  <div id="plot" tabindex="0" role="group" aria-label="${G.kind} rating over time, arrow keys show every day">${html}</div></div>`;
+  <div id="plot" tabindex="0" role="group" aria-label="${G.site === 'puzzles' ? 'puzzle' : G.kind} rating over time, arrow keys show every day">${html}</div></div>`;
 }
 function draw() { if (!G || !$('#plot')) return; at = null; $('#plot').innerHTML = plot(); $('#read').innerHTML = said(); $('#readNote').innerHTML = note(); }
 let at = null; // the point under the mouse
@@ -82,7 +83,7 @@ function view() {
   const r = saved(), p = puzzled(), rush = rushed(), g = db.games.filter(x => x.score != null), n = s => g.filter(x => x.score === s).length, all = g.length;
   const names = !cfg.user && !cfg.liUser ? part('chess.com and lichess', [], '<p class="soft">Import your games once and your ratings show here.</p><button class="press fit" data-go="#games">import games</button>') : '';
   return `<h2>stats</h2>${problem ? `<p class="err">${problem}</p>` : ''}${names}${site('chesscom', 'chess.com', cfg.user, r.chesscom)}${site('lichess', 'lichess', cfg.liUser, r.lichess)}
-  ${part('puzzles', [tile(p.rating, 'rating'), tile(p.solved, 'solved'), tile(p.streak, 'streak'), tile(p.best, 'longest streak'), tile(read('missed')?.n || 0, 'own mistakes solved')])}
+  ${part('puzzles', [press('puzzles', 'rating', p.rating), tile(p.solved, 'solved'), tile(p.streak, 'streak'), tile(p.best, 'longest streak'), tile(read('missed')?.n || 0, 'own mistakes solved')], G?.site !== 'puzzles' ? '' : points().length ? graphHtml() : '<p class="soft">Your graph starts with the next rated puzzle you solve.</p>')}
   ${part('time mode', [tile(rush.best, 'record'), tile(rush.solved, 'solved'), tile(rush.runs, rush.runs === 1 ? 'run' : 'runs')])}
   ${part('studies', [tile(studied.reduce((a, x) => a + x.r.n, 0), 'replies in total'), tile(studied.filter(x => x.r.n).length, 'openings practised')], `<ul class="learned">${studied.map(studyRow).join('')}</ul>`)}
   ${part('games', all ? [tile(all, all === 1 ? 'game' : 'games'), tile(n(1), 'won'), tile(n(.5), 'draw'), tile(n(0), 'lost'), tile(Math.round(n(1) / all * 100) + '%', 'win rate')] : [], all ? '' : '<p class="soft">No games imported yet.</p>')}

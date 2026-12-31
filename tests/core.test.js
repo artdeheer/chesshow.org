@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missed, toLichess, Repertoire, Progress, analyse, follow, judge, pick, startAt, selection, openingStudy, setSide, review, openingBook, openingStats, playedLike, readPuzzle, ratePuzzle, difficulty, key, Chess, DAY } from '../js/core.js';
-import { daily, graph, period, scale } from '../js/ratings.js';
+import { dayRatings, daily, graph, period, scale } from '../js/ratings.js';
 import { doneNodes, fromFile, layout, lineIndex, lineTree, openingNames, pathOf, percent, ratingsText, realistic, sharedStart, treeRows } from '../js/explore.js';
 import { FIRST_LINES } from '../data/first-lines.js';
 import { blank, build, clean, copyOf, fromPgn as linesFromPgn, playMove } from '../js/own.js';
@@ -283,4 +283,8 @@ test('missed moves: one good move, and you played something that cost a lot', ()
   assert.deepEqual(run([e(400, 'd4', 50), e(380, 'e5', 0), e(0, 'Qh5', 0), e(0, 'Nc6', 0), e(0, null)]), []); // what you played was fine
   assert.deepEqual(run([e(0, 'e4', 0), e(-300, 'c5', 0), e(200, 'Qh5', 0), e(0, 'Nc6', 0), e(0, null)], 'b'), [[1, 'c5']]);
   assert.deepEqual(run([e(-900, 'd4', -1400), e(-1500, 'e5', 0)]), []); assert.deepEqual(run([e(400, 'd4'), e(0, 'e5')]), []); assert.deepEqual(run([]), []); // lost anyway, an old review, none at all
+});
+test('puzzle rating by day: starts at what it was, and today changes', () => {
+  const one = dayRatings(undefined, 1500, 1512, 100); assert.deepEqual(one, [[99, 1500], [100, 1512]]);
+  assert.deepEqual(dayRatings(one, 1512, 1498, 100), [[99, 1500], [100, 1498]]); assert.deepEqual(dayRatings(one, 1512, 1530, 104).at(-1), [104, 1530]);
 });

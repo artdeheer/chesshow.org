@@ -30,11 +30,11 @@ async function prepare() {
 function put() { board.forget(); P = deal(R.list[R.i]); if (here().name === 'rush') board.orient(P.side === 'b'); }
 function begin() {
   const q = R; q.step = 'run'; q.ends = Date.now() + SECONDS * 1000;
-  timer = setInterval(() => { if (R !== q || q.step !== 'run') return clearInterval(timer); if (!left()) return finish(); const e = $('#clock'); if (e) { e.textContent = clock(); e.classList.toggle('err', left() < 1e4); } }, 100);
+  let last = SECONDS; timer = setInterval(() => { if (R !== q || q.step !== 'run') return clearInterval(timer); if (!left()) return finish(); const s = Math.ceil(left() / 1000); if (s < last) { last = s; play(s <= 10 ? 'hurry' : 'tick'); } const e = $('#clock'); if (e) { e.textContent = clock(); e.classList.toggle('err', left() < 1e4); } }, 100);
 }
 function finish() {
   if (R.step !== 'run') return; clearInterval(timer); R.step = 'done'; P = null;
-  const s = rushed(), n = right(); R.record = n > s.best; save('rush', { best: Math.max(n, s.best), runs: s.runs + 1, solved: s.solved + n }); play('solved'); redraw();
+  const s = rushed(), n = right(); R.record = n > s.best; save('rush', { best: Math.max(n, s.best), runs: s.runs + 1, solved: s.solved + n }); play(R.record ? 'solved' : 'over'); redraw();
 }
 const want = () => P.solution[P.moves.length - P.start], push = san => { P.moves.push(san); P.ply = P.moves.length; };
 function closePuzzle(ok) { // and on to the next one
@@ -71,7 +71,7 @@ addPage('rush', {
     <div class="rating"><p class="streak">${crosses()}<span class="score" role="img" aria-label="${right()} solved" title="solved">${icon('check')}${right()}</span></p><p><b id="clock" role="timer"${left() < 1e4 ? ' class="err"' : ''}>${clock()}</b></p></div>`;
   },
   under: () => L ? toolbar({ analyze: '', left: L.ply > L.start ? '' : 'off', right: L.ply < L.moves.length ? '' : 'off' }) + moveList(L, () => '', 'since', L.start) : '',
-  panel: () => R?.step === 'done' ? puzzleModes('rush') + results() : panel() + puzzleModes('rush'),
+  panel: () => R?.step === 'done' ? puzzleModes('rush', true) + results() : panel() + puzzleModes('rush'),
   after() { $('#play').hidden = !L && !playing(); },
   click(d) { if (d.look) look(+d.look); },
   do: { again: prepare, analyze() { if (L) openAnalysis(LONDON, L.moves, L.ply, '#rush'); } },

@@ -17,7 +17,8 @@ export class Board {
     this.chess = null; this.movable = false; this.sel = null; this.arrows = []; this.last = null; this.tip = null; this.soon = null; this.pre = null; this.drawn = []; this.pen = null; this.placed = '';
     this.pieces = new Map();
     el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><svg id="drawn" viewBox="0 0 8 8" aria-hidden="true"></svg><span id="badge" aria-hidden="true"></span><div id="promote" role="group" aria-label="promote to" hidden></div>';
-    [this.sqEl, this.pcEl, this.arEl, this.drEl, this.bdEl, this.prEl] = el.children; this.asking = null; this.toQueen = null; // toQueen(): true when a pawn becomes a queen without asking
+    [this.sqEl, this.pcEl, this.arEl, this.drEl, this.bdEl, this.prEl] = el.children; this.asking = null; this.toQueen = this.heard = null; // heard('move' | 'take' | 'wrong'): for the sounds
+    // toQueen(): true when a pawn becomes a queen without asking
     this.prEl.addEventListener('click', e => { // the click that opened it doesn't count: the press has to start on a piece too
       e.stopPropagation(); const t = e.target.closest('button')?.dataset.promo; if (!t || e.detail && this.pressed !== t) return;
       const m = this.asking.find(m => m.promotion === t); this.settle(); this.onMove(m);
@@ -58,6 +59,8 @@ export class Board {
     for (const row of chess.board()) for (const p of row) if (p) want.set(p.square, p.color + p.type);
     const placed = [...want].join(); if (this.asking && (!movable || placed !== this.placed)) this.settle(); if (placed !== this.placed) { this.placed = placed; this.drawn = [...marks]; this.pen = null; }
     this.keep = keep;
+    const fresh = [...want].filter(([s, p]) => this.pieces.get(s)?.dataset.p !== p); // one move forward: one piece somewhere new, or two when castling
+    if (last && this.pieces.size && fresh.length && fresh.length < 3 && fresh.some(([s]) => s === last.to) && want.size <= this.pieces.size) this.heard?.(want.size < this.pieces.size ? 'take' : 'move');
     const spare = [];
     for (const [s, el] of this.pieces) if (want.get(s) !== el.dataset.p) { spare.push(el); this.pieces.delete(s); }
     for (const [s, p] of want) {
@@ -108,7 +111,7 @@ export class Board {
   }
   wipe() { this.placed = ''; this.drawn = []; this.pen = null; this.sketch(); } // your own arrows
   point(arrows) { this.arrows = arrows; this.marks(); } // only other arrows; a piece you picked up stays picked up
-  bad(sq) { this.sq(sq).classList.add('bad'); setTimeout(() => this.sq(sq).classList.remove('bad'), 700); }
+  bad(sq) { this.heard?.('wrong'); this.sq(sq).classList.add('bad'); setTimeout(() => this.sq(sq).classList.remove('bad'), 700); }
   flip() { this.settle(); this.flipped = !this.flipped; this.drawSquares(); this.place(); this.marks(); }
   orient(flipped) { if (this.flipped !== flipped) this.flip(); }
   own(s) { const p = s && this.chess.get(s); return p && p.color === (this.movable ? this.chess.turn() : this.soon); }

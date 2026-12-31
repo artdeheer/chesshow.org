@@ -8,6 +8,8 @@ const each = (a, b, f) => { const out = {}; a = obj(a); b = obj(b); for (const k
 const further = by => (a, b) => num(obj(b)[by]) > num(obj(a)[by]) ? b : a, highest = (a, b) => each(a, b, (x, y) => Math.max(num(x), num(y)));
 const join = (a, b) => [...new Set([...arr(a), ...arr(b)])];
 
+const days = (a, b) => { const [first, second] = further('solved')(a, b) === b ? [a, b] : [b, a]; return [...new Map([...arr(obj(first).days), ...arr(obj(second).days)].filter(d => num(arr(d)[0]) && num(arr(d)[1])).map(d => [d[0], d[1]]))].sort((x, y) => x[0] - y[0]); }; // of a day on both, the one furthest
+
 const HOW = {
   progress: (a, b) => ({ ...obj(b), ...obj(a),
     cards: each(obj(a).cards, obj(b).cards, (x, y) => num(obj(y).n) > num(obj(x).n) || num(obj(y).n) === num(obj(x).n) && num(obj(y).due) > num(obj(x).due) ? y : x),
@@ -15,7 +17,7 @@ const HOW = {
     replies: each(obj(a).replies, obj(b).replies, (x, y) => each(x, y, (p, q) => num(arr(q)[0]) > num(arr(p)[0]) ? q : p)) }),
   settings: (a, b) => { const out = { ...obj(b) }; for (const [k, v] of Object.entries(obj(a))) if (v !== '' && v != null) out[k] = v; for (const k of ['sel', 'side']) out[k] = { ...obj(obj(b)[k]), ...obj(obj(a)[k]) }; if (obj(a).fav || obj(b).fav) out.fav = !obj(a).fav ? b.fav : !obj(b).fav ? a.fav : join(a.fav, b.fav); return out; },
   puzzles: join, likes: join, missed: (a, b) => ({ done: join(obj(a).done, obj(b).done).slice(-1000), n: Math.max(num(obj(a).n), num(obj(b).n)) }),
-  puzzleRating: (a, b) => ({ ...further('solved')(a, b), best: Math.max(num(obj(a).best), num(obj(b).best)) }),
+  puzzleRating: (a, b) => ({ ...further('solved')(a, b), best: Math.max(num(obj(a).best), num(obj(b).best)), ...(obj(a).days || obj(b).days ? { days: days(a, b) } : {}) }),
   rush: highest, ownGone: highest,
   minigames: (a, b) => each(a, b, (x, y) => typeof x === 'number' || typeof y === 'number' ? Math.max(num(x), num(y)) : further('total')(x, y)),
   own: (a, b) => { const out = new Map(); for (const d of [...arr(a), ...arr(b)]) if (d?.id) { const had = out.get(d.id); if (!had || num(d.at) > num(had.at)) out.set(d.id, d); } return [...out.values()]; },

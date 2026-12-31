@@ -33,7 +33,7 @@ function look() {
 }
 function answer(p) {
   R.right = p === (R.layout[R.sq] || 'none'); R.step = 'done';
-  if (R.right) play('right');
+  play(R.right ? 'right' : 'wrong');
   if (R.right && n > (mini.pieces || 0)) { mini.pieces = n; run = true; saveMini(); }
   show();
 }
