@@ -229,7 +229,7 @@ export function readPuzzle(game, uci) {
     const g = new Chess(); game.trim().split(/\s+/).forEach(m => g.move(m));
     const moves = g.history(), side = g.turn(); if (!(uci.length % 2)) return null; // it ends with your move
     const solution = uci.map((u, i) => {
-      if (i % 2 === 0 && u[4] && u[4] !== 'q') throw 0; // the board always promotes to a queen
+      if (i % 2 === 0 && u[4] && u[4] !== 'q') throw 0; // with the setting "always a queen" you couldn't solve it
       return g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san;
     });
     return { moves, side, solution };

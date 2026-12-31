@@ -1,6 +1,6 @@
 import { PIECES } from './pieces.js';
 
-const FILES = 'abcdefgh';
+const FILES = 'abcdefgh', PROMOTE = { q: 'queen', n: 'knight', r: 'rook', b: 'bishop' };
 
 const line = (from, to, w, side = 0) => { // an arrow between two squares as SVG, w: thickness, side: how far beside the middle
   const [x1, y1] = from.map(v => v + .5), [x2, y2] = to.map(v => v + .5), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
@@ -16,8 +16,12 @@ export class Board {
     this.el = el; this.onMove = onMove; this.flipped = false;
     this.chess = null; this.movable = false; this.sel = null; this.arrows = []; this.last = null; this.tip = null; this.soon = null; this.pre = null; this.drawn = []; this.pen = null; this.placed = '';
     this.pieces = new Map();
-    el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><svg id="drawn" viewBox="0 0 8 8" aria-hidden="true"></svg><span id="badge" aria-hidden="true"></span>';
-    [this.sqEl, this.pcEl, this.arEl, this.drEl, this.bdEl] = el.children;
+    el.innerHTML = '<div class="squares"></div><div class="pcs"></div><svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><svg id="drawn" viewBox="0 0 8 8" aria-hidden="true"></svg><span id="badge" aria-hidden="true"></span><div id="promote" role="group" aria-label="promote to" hidden></div>';
+    [this.sqEl, this.pcEl, this.arEl, this.drEl, this.bdEl, this.prEl] = el.children; this.asking = null; this.toQueen = null; // toQueen(): true when a pawn becomes a queen without asking
+    this.prEl.addEventListener('click', e => { // the click that opened it doesn't count: the press has to start on a piece too
+      e.stopPropagation(); const t = e.target.closest('button')?.dataset.promo; if (!t || e.detail && this.pressed !== t) return;
+      const m = this.asking.find(m => m.promotion === t); this.settle(); this.onMove(m);
+    });
     this.drawSquares();
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
@@ -52,7 +56,7 @@ export class Board {
     this.soon = movable ? null : soon;
     const want = new Map();
     for (const row of chess.board()) for (const p of row) if (p) want.set(p.square, p.color + p.type);
-    const placed = [...want].join(); if (placed !== this.placed) { this.placed = placed; this.drawn = [...marks]; this.pen = null; }
+    const placed = [...want].join(); if (this.asking && (!movable || placed !== this.placed)) this.settle(); if (placed !== this.placed) { this.placed = placed; this.drawn = [...marks]; this.pen = null; }
     this.keep = keep;
     const spare = [];
     for (const [s, el] of this.pieces) if (want.get(s) !== el.dataset.p) { spare.push(el); this.pieces.delete(s); }
@@ -105,10 +109,11 @@ export class Board {
   wipe() { this.placed = ''; this.drawn = []; this.pen = null; this.sketch(); } // your own arrows
   point(arrows) { this.arrows = arrows; this.marks(); } // only other arrows; a piece you picked up stays picked up
   bad(sq) { this.sq(sq).classList.add('bad'); setTimeout(() => this.sq(sq).classList.remove('bad'), 700); }
-  flip() { this.flipped = !this.flipped; this.drawSquares(); this.place(); this.marks(); }
+  flip() { this.settle(); this.flipped = !this.flipped; this.drawSquares(); this.place(); this.marks(); }
   orient(flipped) { if (this.flipped !== flipped) this.flip(); }
   own(s) { const p = s && this.chess.get(s); return p && p.color === (this.movable ? this.chess.turn() : this.soon); }
   down(e) {
+    if (this.asking) { this.pressed = e.target.closest('[data-promo]')?.dataset.promo; if (!this.pressed) this.settle(); return; } // beside the pieces: you don't play it after all
     const s = this.at(e); if (!s) return;
     if (e.button === 2) { this.pen = { from: s, to: s, pen: pen(e) }; try { this.el.setPointerCapture(e.pointerId); } catch {} return this.sketch(); }
     if (e.button) return;
@@ -140,8 +145,15 @@ export class Board {
     else if (this.was) { this.sel = null; this.marks(); }
   }
   drop() { if (this.drag) { this.drag.el.classList.remove('drag'); this.drag = null; } }
-  forget() { this.soon = this.pre = this.sel = null; this.drop(); } // another position: nothing you were doing goes on
+  forget() { this.settle(); this.soon = this.pre = this.sel = null; this.drop(); } // another position: nothing you were doing goes on
   cancel() { this.pen = null; this.sketch(); if (this.drag) { this.drag.el.classList.remove('drag'); this.drag = null; this.place(); } }
+  // Which piece a pawn becomes: four pieces over the board, the queen on the square the pawn goes to.
+  ask(moves) {
+    const { from, to, color } = moves[0], [x, y] = this.xy(to); this.asking = moves; this.pressed = null; this.place(); this.marks(); this.pieces.get(from).style.visibility = 'hidden';
+    this.prEl.innerHTML = Object.entries(PROMOTE).map(([t, name]) => `<button data-promo="${t}" aria-label="${name}"><svg viewBox="0 0 45 45" aria-hidden="true">${PIECES[color + t]}</svg></button>`).join('');
+    this.prEl.className = y ? 'up' : ''; this.prEl.style.left = x * 12.5 + '%'; this.prEl.hidden = false;
+  }
+  settle() { if (!this.asking) return; this.pieces.get(this.asking[0].from)?.style.removeProperty('visibility'); this.asking = null; this.prEl.hidden = true; }
   try(from, to, dragged) {
     if (!this.movable) { // too early: remember it
       if (!this.soon || !dragged && this.own(to)) return false;
@@ -150,7 +162,7 @@ export class Board {
     const m = this.chess.moves({ square: from, verbose: true }).filter(m => m.to === to);
     if (!m.length) return false;
     this.sel = null;
-    this.onMove(m.find(x => x.promotion === 'q') || m[0]); // always promotes to a queen
+    if (m[0].promotion && !this.toQueen?.()) this.ask(m); else this.onMove(m.find(x => x.promotion === 'q') || m[0]);
     return true;
   }
 }

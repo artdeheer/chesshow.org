@@ -20,6 +20,7 @@ let confirmReset = false;
 const settingsView = () => `<h2>settings</h2>
   <div class="stack"><h3>theme</h3><div class="joined" role="group" aria-label="theme">${THEMES.map(t => `<button data-theme-set="${t}" aria-pressed="${(cfg.theme || THEMES[0]) === t}">${icon(t)}${t}</button>`).join('')}</div></div>
   <div class="stack"><h3>sound</h3><div class="joined" role="group" aria-label="sound">${['on', 'off'].map(x => `<button data-sound="${x}" aria-pressed="${!!cfg.quiet === (x === 'off')}">${icon(x)}${x}</button>`).join('')}</div></div>
+  <div class="stack"><h3>when a pawn promotes</h3><div class="joined" role="group" aria-label="when a pawn promotes">${[['', 'let me choose'], ['1', 'always a queen']].map(([v, t]) => `<button data-queen="${v}" aria-pressed="${!!cfg.queen === !!v}">${t}</button>`).join('')}</div></div>
   ${ratingView()}
   <div class="stack"><h3>your progress is saved in this browser</h3><div class="row"><button class="press" data-do="export">${icon('save')}save a backup</button><button class="press" data-do="import">${icon('load')}load a backup</button><input type="file" id="file" accept=".json" hidden><button class="danger" data-do="reset">${confirmReset ? 'click again to erase' : 'erase'}</button></div>${messageLine('')}</div>
   <p class="soft">The London lines were chosen with help from Claude and checked with Stockfish 19. Names of openings come from the public-domain Lichess openings list. If you like an opening, only the like is counted, without your name. Stockfish is <a href="https://github.com/nmrugg/stockfish.js">free software under the GPL</a>. The chess pieces are by <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Colin M.L. Burnett</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>).</p>`;
@@ -33,7 +34,7 @@ async function importFile(f) {
 
 addPage('settings', {
   tab: 'settings', panel: settingsView, leave() { confirmReset = false; },
-  click(d) { if (d.themeSet) { setTheme(d.themeSet); show(); } if (d.sound) { cfg.quiet = d.sound === 'off'; saveCfg(); play('right'); show(); } if (d.ratingBy) { cfg.ratingBy = d.ratingBy; saveCfg(); show(); } },
+  click(d) { if (d.themeSet) { setTheme(d.themeSet); show(); } if (d.sound) { cfg.quiet = d.sound === 'off'; saveCfg(); play('right'); show(); } if (d.queen != null) { cfg.queen = !!d.queen; saveCfg(); show(); } if (d.ratingBy) { cfg.ratingBy = d.ratingBy; saveCfg(); show(); } },
   change(e) {
     if (e.id === 'file' && e.files[0]) importFile(e.files[0]);
     if (e.id === 'own') { const n = parseInt(e.value); cfg.ownRating = n ? Math.max(400, Math.min(3500, n)) : null; saveCfg(); show(); }

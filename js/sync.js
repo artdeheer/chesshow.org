@@ -1,7 +1,7 @@
 // Putting two versions of what someone reached together, as on a laptop and a phone. Logic without any page code, so that it can be tested in Node.
 // Nothing gets lost: of every part the furthest one stays, and lists are joined. a is this browser, b the account; where neither is further, a wins.
 export const KEYS = ['progress', 'settings', 'puzzles', 'puzzleRating', 'rush', 'missed', 'minigames', 'own', 'ownGone', 'likes']; // the same as in functions/api
-export const SETTINGS = ['user', 'liUser', 'months', 'sel', 'side', 'fav', 'ratingBy', 'ownRating']; // the theme, the sound and the size of the board belong to a device
+export const SETTINGS = ['user', 'liUser', 'months', 'sel', 'side', 'fav', 'ratingBy', 'ownRating', 'queen']; // the theme, the sound and the size of the board belong to a device
 
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, arr = x => Array.isArray(x) ? x : [], num = x => typeof x === 'number' && isFinite(x) ? x : 0;
 const each = (a, b, f) => { const out = {}; a = obj(a); b = obj(b); for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== '__proto__') out[k] = !(k in b) ? a[k] : !(k in a) ? b[k] : f(a[k], b[k]); return out; };

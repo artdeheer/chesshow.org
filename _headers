@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KE+iIg1Ce2iYmhBX+75PvPv3IOncoUq78vrmJpXcjXM=' 'sha256-qgGBcrwgM+2hXLPTiJRS9rncRgr4NPqBRnLyWKnu5eI=' 'sha256-GQ67tyfMhHf4ELGyiQ+p6EoMn+Bo4n68KcJr7kvINRU=' 'sha256-nZG05PsFeeLfmD+2gFt0fOq4TjEp8jjt2/zNxzwNnws='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lichess.org https://explorer.lichess.org https://api.chess.com; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KE+iIg1Ce2iYmhBX+75PvPv3IOncoUq78vrmJpXcjXM=' 'sha256-h5ddhWTMfEuTYxA7+33vntm1WgsNFmdMuZfMTL7NxUA=' 'sha256-GQ67tyfMhHf4ELGyiQ+p6EoMn+Bo4n68KcJr7kvINRU=' 'sha256-nZG05PsFeeLfmD+2gFt0fOq4TjEp8jjt2/zNxzwNnws='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lichess.org https://explorer.lichess.org https://api.chess.com; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -40,6 +40,7 @@ export const go = h => { location.hash === h ? show() : location.hash = h; };
 export const at = (c, p = c.ply) => { const g = new Chess(c.fen); c.moves.slice(0, p).forEach(m => g.move(m)); return g; };
 export const arrowOf = (fen, san) => { const m = new Chess(fen).move(san); return { from: m.from, to: m.to }; };
 export const board = new Board($('#board'), m => page().move?.(m));
+board.toQueen = () => !!cfg.queen && !page().choose; // choose: a page where the piece you take can be the point
 board.onDraw = l => { const p = page(), c = p.cur?.(); if (p.drew && c) p.drew(l, at(c)); };
 // The corner of the board changes its size on every page; it's remembered, and never gets taller than the window.
 const setSize = px => { px ? document.documentElement.style.setProperty('--board-size', px + 'px') : document.documentElement.style.removeProperty('--board-size'); };
@@ -116,9 +117,9 @@ export const info = (label, text) => `<span class="info"><button type="button" a
 // A small picture of a position.
 export const miniBoard = (chess, flipped) => `<span class="mini" aria-hidden="true">${chess.board().flat().filter(Boolean).map(p => { const x = 'abcdefgh'.indexOf(p.square[0]), y = 8 - p.square[1];
   return `<svg viewBox="0 0 45 45" style="left:${(flipped ? 7 - x : x) * 12.5}%;top:${(flipped ? 7 - y : y) * 12.5}%">${PIECES[p.color + p.type]}</svg>`; }).join('')}</span>`;
-// A flame with your streak now, and a trophy with the longest one.
+// A flame with your streak now (none at zero; grew: it flares up for a moment), and a trophy with the longest one.
 export const longest = (n, t = 'longest streak') => `<span class="score won" role="img" aria-label="${t} ${n}" title="${t}">${icon('trophy')}${n}</span>`;
-export const streaks = (now, best) => `<p class="streak"><span class="score${now ? ' hot' : ''}" role="img" aria-label="streak ${now}" title="streak">${icon('flame')}${now}</span>${longest(best)}</p>`;
+export const streaks = (now, best, grew) => `<p class="streak">${now ? `<span class="score hot${grew ? ' grew' : ''}" role="img" aria-label="streak ${now}" title="streak">${icon('flame')}${now}</span>` : ''}${longest(best)}</p>`;
 // How much you've learned of something, n from 0 to 1.
 export const bar = n => `<span class="bar" aria-hidden="true"><i style="width:${n * 100}%"></i></span>`;
 export const CHECK = '<svg viewBox="0 0 24 24"><path d="M6.5 12.500l3.800 3.800 7.200-8"/></svg>'; // on the board when something is solved

@@ -83,10 +83,10 @@
   --on-mark: #ffffff;
 
   /* results of games */
-  --won: #558529;
-  --lost: #cf4350;
-  --draw: #7b8290;
-  --on-result: #ffffff;
+  --won: #6cc72f;
+  --lost: #ff5353;
+  --draw: #a3abba;
+  --on-result: #17191d;
 }
 
 :root, :root[data-theme=dark] {

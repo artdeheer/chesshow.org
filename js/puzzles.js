@@ -31,7 +31,7 @@ const want = () => P.solution[P.moves.length - P.start];
 function solved() {
   P.done = true; play('solved'); board.celebrate(lastMove().to);
   const me = puzzled(), streak = P.score === 1 ? me.streak + 1 : 0, rating = P.rating ? ratePuzzle(me.rating, P.rating, P.score, me.n) : me.rating, n = me.n + !!P.rating;
-  P.gained = rating - me.rating; save('puzzleRating', { ...(n ? { rating } : {}), n, streak, best: Math.max(streak, me.best), solved: me.solved + 1 });
+  if (streak) P.lit = Date.now(); P.gained = rating - me.rating; save('puzzleRating', { ...(n ? { rating } : {}), n, streak, best: Math.max(streak, me.best), solved: me.solved + 1 });
   if (P.own) save('puzzles', [...new Set([...read('puzzles') || [], P.id])]);
 }
 function answer(m) {
@@ -62,7 +62,7 @@ addPage('puzzles', {
   above() { // two lines, always, so that the board stays where it is
     const [text, cls] = loading ? ['loading', 'soft'] : !P ? ['no puzzles right now', 'soft'] : P.done ? ['solved', 'good'] : P.said ? [P.said, 'err'] : hinted() ? [hintText(), ''] : [P.moves.length > P.start ? 'right, go on' : 'find the best move', ''];
     const below = !P || loading ? '&nbsp;' : !P.done ? `${P.side === 'w' ? 'white' : 'black'} to move` : P.rating ? `this puzzle: ${P.rating}` : 'without a rating', g = P?.done && !loading ? P.gained : null, me = puzzled();
-    return `<div><p class="say ${cls}" aria-live="polite">${text}</p><p class="soft">${below}</p></div><div class="rating">${streaks(P && !P.done && P.score < 1 ? 0 : me.streak, me.best)}<p><small>rating</small>${g ? `<i class="${g > 0 ? 'up' : 'down'}">${g > 0 ? '+' : '\u2212'}${Math.abs(g)}</i>` : ''}<b>${me.rating}</b></p></div>`;
+    return `<div><p class="say ${cls}" aria-live="polite">${text}</p><p class="soft">${below}</p></div><div class="rating">${streaks(P && !P.done && P.score < 1 ? 0 : me.streak, me.best, Date.now() - P?.lit < 1200)}<p><small>rating</small>${g ? `<i class="${g > 0 ? 'up' : 'down'}">${g > 0 ? '+' : '\u2212'}${Math.abs(g)}</i>` : ''}<b>${me.rating}</b></p></div>`;
   },
   // analyzing and the next puzzle only come when it's solved; with two hints everyone gets there
   under: () => loading || !P ? toolbar({ hint: loading ? 'wait' : 'off' }, loading ? '' : 'try again') : P.done ? toolbar({ analyze: '', ...steps() }, 'next puzzle') + played() : toolbar({ hint: hinted() === 2 ? 'off' : P.wait ? 'wait' : '', ...steps() }) + played(),
